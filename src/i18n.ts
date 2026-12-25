@@ -254,6 +254,8 @@ const en = {
     doneBody: (n: number) => `${n} entries from the starter list are in your glossary.`,
     reviewSkipped: (n: number) => `Go through the ${n} skipped`,
     showAll: "Show all categories",
+    hintsNote: "Characters from Wiktionary (CC BY-SA), without pronunciation. Tap one to use it, and check it with a speaker.",
+    hintsSource: "Source",
   },
   session: {
     end: "End session",
@@ -560,6 +562,8 @@ const sv: Dict = {
     doneBody: (n) => `${n} ord och fraser från startlistan finns i din ordlista.`,
     reviewSkipped: (n) => `Gå igenom de ${n} överhoppade`,
     showAll: "Visa alla kategorier",
+    hintsNote: "Tecken från Wiktionary (CC BY-SA), utan uttal. Tryck på ett för att använda det, och stäm av med någon som talar språket.",
+    hintsSource: "Källa",
   },
   session: {
     end: "Avsluta passet",

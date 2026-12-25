@@ -1696,6 +1696,45 @@ label.setting > div:first-child {
   font-weight: 600;
 }
 
+.seeder-hints {
+  display: grid;
+  gap: 8px;
+  margin-top: -6px;
+}
+
+.seeder-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.seeder-hint-dialect {
+  min-width: 72px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.seeder-hint {
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  transition: transform 160ms var(--ease-out);
+}
+
+.seeder-hint:active {
+  transform: scale(0.97);
+}
+
+.seeder-hints a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .button-record {
   background: var(--flame);
   color: #fff;

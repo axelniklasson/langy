@@ -5,11 +5,18 @@ import { capitalized, formatElapsed } from "../components/capitalized";
 import { Icon } from "../components/Icon";
 import { SessionBar } from "../exercises/shared";
 import { capitalize } from "../i18n";
+import { HINT_SOURCE_URL, STARTER_HINTS } from "../starterHints";
 import { STARTER_CATEGORIES, STARTER_WORDS, starterText, type StarterWord } from "../starterWords";
 import { useStore } from "../store";
 import type { Word } from "../types";
 
 const NO_SKIPS: string[] = [];
+
+/** Dialects the hint data covers, with their names as written in English. */
+const HINT_DIALECTS = [
+  { key: "haikou", name: "Haikou" },
+  { key: "wenchang", name: "Wenchang" },
+] as const;
 
 /**
  * Starter-list entries the glossary already covers: words added from the list,
@@ -71,6 +78,9 @@ export function Seeder({ onExit }: { onExit: () => void }) {
   const [draft, setDraft] = useState<Draft | null>(() => (entry ? blankDraft(entry) : null));
   // The fields stay mounted between words (so a phone keeps its keyboard open); only their contents reset.
   if (entry && draft?.entryId !== entry.id) setDraft(blankDraft(entry));
+
+  // The hint data is Hainanese; other courses get none.
+  const hints = entry && targetLang.code === "hnm" ? STARTER_HINTS[entry.id] : undefined;
 
   const recording = recorder.status === "recording";
   const canSave = !!draft && draft.source.trim() !== "" && draft.target.trim() !== "" && !saving && !recording;
@@ -176,6 +186,38 @@ export function Seeder({ onExit }: { onExit: () => void }) {
                 spellCheck={false}
               />
             </label>
+
+            {hints && (
+              <div className="seeder-hints">
+                {HINT_DIALECTS.map(
+                  ({ key, name }) =>
+                    hints[key] && (
+                      <div key={key} className="seeder-hint-row">
+                        <span className="seeder-hint-dialect">{name}</span>
+                        {hints[key].map((form) => (
+                          <button
+                            key={form}
+                            type="button"
+                            className="seeder-hint target-text"
+                            onClick={() => {
+                              edit({ target: form });
+                              targetInput.current?.focus();
+                            }}
+                          >
+                            {form}
+                          </button>
+                        ))}
+                      </div>
+                    ),
+                )}
+                <p className="field-hint">
+                  {t.seed.hintsNote}{" "}
+                  <a href={HINT_SOURCE_URL} target="_blank" rel="noreferrer">
+                    {t.seed.hintsSource}
+                  </a>
+                </p>
+              </div>
+            )}
 
             <label className="field">
               <span className="field-label">

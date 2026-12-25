@@ -27,3 +27,11 @@ npm run dev
 
 `npm test` runs the unit tests and `npm run build` creates a static site in `dist/`. Pushing to
 `main` deploys it to GitHub Pages.
+
+## Data credits
+
+The Haikou and Wenchang character hints shown in the starter-word seeder
+(`src/starterHints.ts`) are derived from English Wiktionary's Chinese
+dialect-synonym tables
+([Module:dialect synonyms/zh](https://en.wiktionary.org/wiki/Module:dialect_synonyms/zh))
+and are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
