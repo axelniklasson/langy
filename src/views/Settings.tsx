@@ -1,59 +1,55 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useVoicesVersion } from "../audio";
 import { Icon } from "../components/Icon";
+import { DICTS, UI_LANGUAGES, capitalize, languageName } from "../i18n";
 import { allLanguages, findLanguage } from "../languages";
 import { GOAL_OPTIONS, useStore } from "../store";
 
 const SESSION_LENGTHS = [5, 10, 15, 20];
 
 function Courses() {
-  const { state, actions, course } = useStore();
+  const { state, actions, course, t } = useStore();
   const languages = allLanguages(state.customLanguages);
   const [source, setSource] = useState(course.sourceLang);
   const [target, setTarget] = useState(course.targetLang);
   const exists = state.courses.some((c) => c.sourceLang === source && c.targetLang === target);
 
-  const remove = (id: string, label: string, wordCount: number) => {
-    const warning = wordCount ? ` Its ${wordCount} words and recordings will be deleted.` : "";
-    if (window.confirm(`Delete the course ${label}?${warning}`)) void actions.deleteCourse(id);
-  };
-
   return (
     <section className="card">
       <div className="card-title">
-        <h2>Courses</h2>
+        <h2>{t.settings.courses}</h2>
       </div>
       <ul className="list">
         {state.courses.map((c) => {
           const from = findLanguage(state.customLanguages, c.sourceLang);
           const to = findLanguage(state.customLanguages, c.targetLang);
+          const fromName = languageName(t, from);
+          const toName = languageName(t, to);
           const wordCount = state.words.filter((w) => w.courseId === c.id).length;
-          const active = c.id === course.id;
+          const remove = () => {
+            if (window.confirm(t.settings.confirmRemoveCourse(fromName, toName, wordCount))) {
+              void actions.deleteCourse(c.id);
+            }
+          };
           return (
             <li key={c.id} className="list-row">
               <span className="list-emoji">
                 {from.emoji} → {to.emoji}
               </span>
               <span className="list-main">
-                <strong>{to.name}</strong>
-                <span className="muted">
-                  from {from.name} · {wordCount} {wordCount === 1 ? "word" : "words"}
-                </span>
+                <strong>{capitalize(toName)}</strong>
+                <span className="muted">{t.settings.courseInfo(fromName, t.common.words(wordCount))}</span>
               </span>
-              {active ? (
-                <span className="pill pill-mastered">Active</span>
+              {c.id === course.id ? (
+                <span className="pill pill-mastered">{t.settings.active}</span>
               ) : (
                 <button className="button button-secondary button-small" onClick={() => actions.setActiveCourse(c.id)}>
-                  Switch
+                  {t.settings.switchCourse}
                 </button>
               )}
               {state.courses.length > 1 && (
-                <button
-                  className="icon-button"
-                  onClick={() => remove(c.id, `${from.name} → ${to.name}`, wordCount)}
-                  aria-label={`Delete course ${from.name} to ${to.name}`}
-                >
-                  <Icon name="trash" size={18} />
+                <button className="icon-button" onClick={remove} aria-label={t.settings.removeCourse(fromName, toName)}>
+                  <Icon name="trash" size={16} />
                 </button>
               )}
             </li>
@@ -69,36 +65,36 @@ function Courses() {
         }}
       >
         <label className="field">
-          <span className="field-label">I speak</span>
+          <span className="field-label">{t.settings.iSpeak}</span>
           <select value={source} onChange={(e) => setSource(e.target.value)}>
             {languages.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.emoji} {l.name}
+                {l.emoji} {capitalize(languageName(t, l))}
               </option>
             ))}
           </select>
         </label>
         <label className="field">
-          <span className="field-label">I want to learn</span>
+          <span className="field-label">{t.settings.iLearn}</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
             {languages.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.emoji} {l.name}
+                {l.emoji} {capitalize(languageName(t, l))}
               </option>
             ))}
           </select>
         </label>
         <button className="button button-primary" disabled={source === target || exists}>
-          Start course
+          {t.settings.startCourse}
         </button>
       </form>
-      {source === target && <p className="field-hint">Pick two different languages.</p>}
+      {source === target && <p className="field-hint">{t.settings.pickDifferent}</p>}
     </section>
   );
 }
 
 function Languages() {
-  const { state, actions } = useStore();
+  const { state, actions, t } = useStore();
   const voicesVersion = useVoicesVersion();
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("");
@@ -124,33 +120,40 @@ function Languages() {
   return (
     <section className="card">
       <div className="card-title">
-        <h2>Languages</h2>
+        <h2>{t.settings.languages}</h2>
       </div>
       <div className="language-chips">
-        {allLanguages(state.customLanguages).map((l) => (
-          <span key={l.code} className="language-chip">
-            {l.emoji} {l.name}
-            {!l.builtin && !inUse(l.code) && (
-              <button className="chip-remove" onClick={() => actions.deleteLanguage(l.code)} aria-label={`Remove ${l.name}`}>
-                <Icon name="close" size={14} />
-              </button>
-            )}
-          </span>
-        ))}
+        {allLanguages(state.customLanguages).map((l) => {
+          const label = capitalize(languageName(t, l));
+          return (
+            <span key={l.code} className="language-chip">
+              {l.emoji} {label}
+              {!l.builtin && !inUse(l.code) && (
+                <button
+                  className="chip-remove"
+                  onClick={() => actions.deleteLanguage(l.code)}
+                  aria-label={t.settings.removeLanguage(label)}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </span>
+          );
+        })}
       </div>
       <form className="inline-form" onSubmit={submit}>
         <label className="field field-grow">
-          <span className="field-label">Add a language</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Teochew" />
+          <span className="field-label">{t.settings.addLanguage}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.settings.languageNamePlaceholder} />
         </label>
         <label className="field field-narrow">
-          <span className="field-label">Emoji</span>
+          <span className="field-label">{t.settings.emoji}</span>
           <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="🏳️" maxLength={8} />
         </label>
         <label className="field">
-          <span className="field-label">Computer voice</span>
+          <span className="field-label">{t.settings.voice}</span>
           <select value={ttsLang} onChange={(e) => setTtsLang(e.target.value)}>
-            <option value="">None (recordings only)</option>
+            <option value="">{t.settings.noVoice}</option>
             {voiceLangs.map((lang) => (
               <option key={lang} value={lang}>
                 {lang}
@@ -159,7 +162,7 @@ function Languages() {
           </select>
         </label>
         <button className="button button-secondary" disabled={!name.trim()}>
-          Add
+          {t.common.add}
         </button>
       </form>
     </section>
@@ -167,30 +170,28 @@ function Languages() {
 }
 
 function Preferences() {
-  const { state, actions } = useStore();
+  const { state, actions, t } = useStore();
   const { settings } = state;
   return (
     <section className="card">
       <div className="card-title">
-        <h2>Learning</h2>
+        <h2>{t.settings.learning}</h2>
       </div>
 
       <div className="setting">
         <div>
-          <strong>Daily goal</strong>
-          <p className="muted">Reach it to extend your streak. A typical lesson earns about 15 XP.</p>
+          <strong>{t.settings.appLanguage}</strong>
         </div>
-        <div className="segmented" role="radiogroup" aria-label="Daily goal">
-          {GOAL_OPTIONS.map((option) => (
+        <div className="segmented" role="radiogroup" aria-label={t.settings.appLanguage}>
+          {UI_LANGUAGES.map((code) => (
             <button
-              key={option.xp}
+              key={code}
               role="radio"
-              aria-checked={settings.dailyGoal === option.xp}
-              className={settings.dailyGoal === option.xp ? "is-selected" : ""}
-              onClick={() => actions.updateSettings({ dailyGoal: option.xp })}
+              aria-checked={settings.uiLanguage === code}
+              className={settings.uiLanguage === code ? "is-selected" : ""}
+              onClick={() => actions.updateSettings({ uiLanguage: code })}
             >
-              <b>{option.xp} XP</b>
-              <span>{option.label}</span>
+              <b>{DICTS[code].selfName}</b>
             </button>
           ))}
         </div>
@@ -198,9 +199,30 @@ function Preferences() {
 
       <div className="setting">
         <div>
-          <strong>Questions per session</strong>
+          <strong>{t.settings.dailyGoal}</strong>
+          <p className="muted">{t.settings.dailyGoalHelp}</p>
         </div>
-        <div className="segmented" role="radiogroup" aria-label="Questions per session">
+        <div className="segmented" role="radiogroup" aria-label={t.settings.dailyGoal}>
+          {GOAL_OPTIONS.map((xp) => (
+            <button
+              key={xp}
+              role="radio"
+              aria-checked={settings.dailyGoal === xp}
+              className={settings.dailyGoal === xp ? "is-selected" : ""}
+              onClick={() => actions.updateSettings({ dailyGoal: xp })}
+            >
+              <b>{xp} XP</b>
+              <span>{t.settings.goals[xp]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="setting">
+        <div>
+          <strong>{t.settings.sessionLength}</strong>
+        </div>
+        <div className="segmented" role="radiogroup" aria-label={t.settings.sessionLength}>
           {SESSION_LENGTHS.map((n) => (
             <button
               key={n}
@@ -217,8 +239,8 @@ function Preferences() {
 
       <label className="setting">
         <div>
-          <strong>Computer voice when there is no recording</strong>
-          <p className="muted">Uses your browser's text-to-speech for languages it supports. Hainanese has none.</p>
+          <strong>{t.settings.tts}</strong>
+          <p className="muted">{t.settings.ttsHelp}</p>
         </div>
         <input
           type="checkbox"
@@ -230,7 +252,7 @@ function Preferences() {
 
       <label className="setting">
         <div>
-          <strong>Sound effects</strong>
+          <strong>{t.settings.soundEffects}</strong>
         </div>
         <input
           type="checkbox"
@@ -244,7 +266,7 @@ function Preferences() {
 }
 
 function Data() {
-  const { actions } = useStore();
+  const { actions, t } = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -261,37 +283,34 @@ function Data() {
   const importBackup = async (file: File) => {
     try {
       const result = await actions.importData(await file.text());
-      setMessage(`Imported ${result.words} new ${result.words === 1 ? "word" : "words"}.`);
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "That file could not be read.");
+      setMessage(t.settings.imported(result.words));
+    } catch {
+      setMessage(t.settings.badFile);
     }
   };
 
   const reset = () => {
-    if (window.confirm("Delete every course, word, recording and your streak? This cannot be undone.")) {
+    if (window.confirm(t.settings.confirmReset)) {
       void actions.resetAll();
-      setMessage("Everything was reset.");
+      setMessage(t.settings.resetDone);
     }
   };
 
   return (
     <section className="card">
       <div className="card-title">
-        <h2>Your data</h2>
+        <h2>{t.settings.data}</h2>
       </div>
-      <p className="muted">
-        Everything is stored in this browser only. Export a backup to move your glossary, recordings and progress to
-        another browser or to share a word list.
-      </p>
+      <p className="muted">{t.settings.dataHelp}</p>
       <div className="data-actions">
         <button className="button button-secondary" onClick={() => void exportBackup()}>
-          Export backup
+          {t.settings.exportBackup}
         </button>
         <button className="button button-secondary" onClick={() => fileInput.current?.click()}>
-          <Icon name="upload" /> Import backup
+          <Icon name="upload" size={18} /> {t.settings.importBackup}
         </button>
         <button className="button button-ghost button-danger-text" onClick={reset}>
-          Reset everything
+          {t.settings.reset}
         </button>
         <input
           ref={fileInput}
@@ -315,14 +334,15 @@ function Data() {
 }
 
 export function Settings() {
+  const { t } = useStore();
   return (
     <div className="view">
       <header className="view-header">
-        <h1>Settings</h1>
+        <h1>{t.settings.title}</h1>
       </header>
+      <Preferences />
       <Courses />
       <Languages />
-      <Preferences />
       <Data />
     </div>
   );

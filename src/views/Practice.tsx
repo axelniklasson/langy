@@ -1,10 +1,17 @@
 import { canPlay, useVoicesVersion } from "../audio";
-import { MODES, unavailableReason } from "../session";
+import { Icon } from "../components/Icon";
+import type { Dict } from "../i18n";
+import { MODES, unavailableReason, type Unavailable } from "../session";
 import { useStore } from "../store";
 import type { ExerciseMode, Word } from "../types";
 
+function reasonText(t: Dict, reason: Unavailable): string {
+  if (reason.kind === "recording") return t.practice.needsRecording;
+  return reason.count === 1 ? t.practice.needsWord : t.practice.needsWords(reason.count);
+}
+
 export function Practice({ onStart }: { onStart: (mode: ExerciseMode) => void }) {
-  const { words, targetLang, state } = useStore();
+  const { words, targetLang, targetName, state, t } = useStore();
   useVoicesVersion();
   const playable = (word: Word) => canPlay(word, targetLang, state.settings.ttsFallback);
   const recorded = words.filter((w) => w.audioId).length;
@@ -13,10 +20,8 @@ export function Practice({ onStart }: { onStart: (mode: ExerciseMode) => void })
     <div className="view">
       <header className="view-header">
         <div>
-          <h1>Practice</h1>
-          <p className="muted">
-            Pick an exercise. Every one draws from your {targetLang.name} glossary and earns XP towards today's goal.
-          </p>
+          <h1>{t.practice.title}</h1>
+          <p className="muted">{t.practice.intro(targetName)}</p>
         </div>
       </header>
 
@@ -25,10 +30,12 @@ export function Practice({ onStart }: { onStart: (mode: ExerciseMode) => void })
           const reason = unavailableReason(info, words, playable);
           return (
             <button key={info.mode} className="mode" disabled={!!reason} onClick={() => onStart(info.mode)}>
-              <span className="mode-emoji">{info.emoji}</span>
-              <span className="mode-title">{info.title}</span>
-              <span className="mode-blurb">{info.blurb}</span>
-              {reason && <span className="mode-reason">{reason}</span>}
+              <span className={`mode-icon tone-${info.tone}`}>
+                <Icon name={info.icon} size={20} />
+              </span>
+              <span className="mode-title">{t.modes[info.mode].title}</span>
+              <span className="mode-blurb">{t.modes[info.mode].blurb}</span>
+              {reason && <span className="mode-reason">{reasonText(t, reason)}</span>}
             </button>
           );
         })}
@@ -36,8 +43,9 @@ export function Practice({ onStart }: { onStart: (mode: ExerciseMode) => void })
 
       {words.length > 0 && (
         <p className="muted practice-note">
-          {recorded} of {words.length} words have a recording. Listening exercises use recordings
-          {targetLang.ttsLang ? ", and fall back to your browser's voice for the rest." : `; there is no computer voice for ${targetLang.name}.`}
+          {targetLang.ttsLang
+            ? t.practice.noteWithVoice(recorded, words.length)
+            : t.practice.noteWithoutVoice(recorded, words.length, targetName)}
         </p>
       )}
     </div>

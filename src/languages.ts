@@ -29,7 +29,6 @@ export const BUILTIN_LANGUAGES: Language[] = [
     name: "Hainanese",
     nativeName: "海南话",
     emoji: "🌴",
-    romanization: "Romanization",
     builtin: true,
   },
 ];

@@ -7,16 +7,13 @@ import type { Word } from "../types";
 import type { ExerciseProps } from "./shared";
 
 export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) {
-  const { sourceLang, targetLang } = useStore();
+  const { sourceName, targetName, t } = useStore();
   const { word, kind } = item;
   const [selected, setSelected] = useState<string | null>(null);
   const optionField = kind === "choice-target" ? "target" : "source";
 
   // Built once per question so the options do not reshuffle when the store updates.
-  const options = useMemo(
-    () => shuffle([word, ...distractors(word, pool, optionField, 3)]),
-    [item.key],
-  );
+  const options = useMemo(() => shuffle([word, ...distractors(word, pool, optionField, 3)]), [item.key]);
 
   const choose = (option: Word) => {
     if (locked || selected) return;
@@ -39,7 +36,7 @@ export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) 
     <div className="exercise">
       {kind === "choice-target" && (
         <>
-          <p className="instruction">How do you say this in {targetLang.name}?</p>
+          <p className="instruction">{t.exercise.sayIn(targetName)}</p>
           <div className="prompt">
             <span className="prompt-text">{word.source}</span>
           </div>
@@ -47,7 +44,7 @@ export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) 
       )}
       {kind === "choice-source" && (
         <>
-          <p className="instruction">What does this mean in {sourceLang.name}?</p>
+          <p className="instruction">{t.exercise.meaningIn(sourceName)}</p>
           <div className="prompt">
             <AudioButton word={word} autoPlay hideIfSilent />
             <span className="prompt-stack">
@@ -59,9 +56,9 @@ export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) 
       )}
       {kind === "listen-choice" && (
         <>
-          <p className="instruction">Listen. What does it mean in {sourceLang.name}?</p>
+          <p className="instruction">{t.exercise.listenMeaning(sourceName)}</p>
           <div className="prompt prompt-audio">
-            <AudioButton word={word} size="large" autoPlay label="Play the word" />
+            <AudioButton word={word} size="large" autoPlay label={t.audio.playWord} />
           </div>
         </>
       )}

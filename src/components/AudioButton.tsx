@@ -16,7 +16,7 @@ interface AudioButtonProps {
 
 /** Plays a word's recording, or text-to-speech when the language has a voice. */
 export function AudioButton({ word, size = "medium", autoPlay = false, label, hideIfSilent }: AudioButtonProps) {
-  const { targetLang, state } = useStore();
+  const { targetLang, state, t } = useStore();
   useVoicesVersion();
   const [playing, setPlaying] = useState(false);
   const mounted = useRef(true);
@@ -42,7 +42,7 @@ export function AudioButton({ word, size = "medium", autoPlay = false, label, hi
 
   if (hideIfSilent && !playable) return null;
 
-  const iconSize = size === "large" ? 44 : size === "small" ? 16 : 20;
+  const iconSize = size === "large" ? 40 : size === "small" ? 15 : 18;
   return (
     <button
       type="button"
@@ -52,8 +52,8 @@ export function AudioButton({ word, size = "medium", autoPlay = false, label, hi
         void play();
       }}
       disabled={!playable}
-      aria-label={label ?? (playable ? `Play ${word.target}` : "No audio recorded")}
-      title={playable ? (word.audioId ? "Play recording" : "Play (text-to-speech)") : "No audio recorded yet"}
+      aria-label={label ?? (playable ? t.audio.play(word.target) : t.audio.none)}
+      title={playable ? (word.audioId ? t.audio.recording : t.audio.tts) : t.audio.none}
     >
       <Icon name={playable ? "speaker" : "speakerOff"} size={iconSize} />
     </button>

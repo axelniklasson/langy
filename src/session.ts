@@ -1,3 +1,4 @@
+import type { IconName } from "./components/Icon";
 import { mastery, pickSessionWords, shuffle } from "./srs";
 import type { ExerciseMode, Word } from "./types";
 
@@ -22,22 +23,22 @@ export interface SessionItem {
 
 export interface ModeInfo {
   mode: ExerciseMode;
-  title: string;
-  blurb: string;
-  emoji: string;
+  icon: IconName;
+  /** Colour family of the icon tile. */
+  tone: "teal" | "amber" | "blue" | "flame";
   minWords: number;
   needsAudio?: boolean;
 }
 
 export const MODES: ModeInfo[] = [
-  { mode: "lesson", title: "Daily lesson", blurb: "A smart mix that starts with what is due for review.", emoji: "🎯", minWords: 1 },
-  { mode: "typing", title: "Type it", blurb: "Translate by typing, in both directions.", emoji: "⌨️", minWords: 1 },
-  { mode: "listening", title: "Listen", blurb: "Hear the word, then write it or pick what it means.", emoji: "🎧", minWords: 1, needsAudio: true },
-  { mode: "choice", title: "Multiple choice", blurb: "Pick the right translation from the options.", emoji: "🔤", minWords: 3 },
-  { mode: "match", title: "Match pairs", blurb: "Tap the two halves that belong together.", emoji: "🧩", minWords: 3 },
-  { mode: "flashcards", title: "Flashcards", blurb: "Flip the card and grade yourself honestly.", emoji: "🃏", minWords: 1 },
-  { mode: "speak", title: "Say it", blurb: "Record yourself and compare with the sample.", emoji: "🎙️", minWords: 1 },
-  { mode: "speed", title: "Speed round", blurb: "60 seconds: is each pair right or wrong?", emoji: "⚡", minWords: 4 },
+  { mode: "lesson", icon: "target", tone: "teal", minWords: 1 },
+  { mode: "typing", icon: "keyboard", tone: "blue", minWords: 1 },
+  { mode: "listening", icon: "speaker", tone: "amber", minWords: 1, needsAudio: true },
+  { mode: "choice", icon: "check", tone: "teal", minWords: 3 },
+  { mode: "match", icon: "grid", tone: "blue", minWords: 3 },
+  { mode: "flashcards", icon: "cards", tone: "amber", minWords: 1 },
+  { mode: "speak", icon: "mic", tone: "flame", minWords: 1 },
+  { mode: "speed", icon: "bolt", tone: "flame", minWords: 4 },
 ];
 
 export const XP_PER_ANSWER = 1;
@@ -51,13 +52,13 @@ function candidates(mode: ExerciseMode, words: Word[], playable: Playable): Word
   return mode === "listening" ? words.filter(playable) : words;
 }
 
-/** Explains why a mode cannot start yet, or returns undefined when it can. */
-export function unavailableReason(info: ModeInfo, words: Word[], playable: Playable): string | undefined {
+export type Unavailable = { kind: "recording" } | { kind: "words"; count: number };
+
+/** Why a mode cannot start yet, or undefined when it can. */
+export function unavailableReason(info: ModeInfo, words: Word[], playable: Playable): Unavailable | undefined {
   const usable = candidates(info.mode, words, playable);
-  if (info.needsAudio && usable.length === 0 && words.length > 0) return "Add a recording to a word first";
-  if (usable.length < info.minWords) {
-    return info.minWords === 1 ? "Add a word first" : `Needs at least ${info.minWords} words`;
-  }
+  if (info.needsAudio && usable.length === 0 && words.length > 0) return { kind: "recording" };
+  if (usable.length < info.minWords) return { kind: "words", count: info.minWords };
   return undefined;
 }
 

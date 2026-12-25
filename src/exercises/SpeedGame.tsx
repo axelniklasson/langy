@@ -30,7 +30,7 @@ interface SpeedGameProps {
 
 /** A minute of rapid true-or-false: does the shown meaning belong to the word? */
 export function SpeedGame({ pool, onFinish, onQuit }: SpeedGameProps) {
-  const { actions, state } = useStore();
+  const { actions, state, t } = useStore();
   const { soundEffects } = state.settings;
   const [card, setCard] = useState(() => nextCard(pool));
   const [remainingMs, setRemainingMs] = useState(DURATION_MS);
@@ -89,8 +89,8 @@ export function SpeedGame({ pool, onFinish, onQuit }: SpeedGameProps) {
       <div className="session-body">
         <div className="exercise">
           <p className="instruction">
-            Does the meaning match? {Math.ceil(remainingMs / 1000)}s left
-            {score.combo >= 3 && <span className="combo"> · {score.combo} in a row</span>}
+            {t.exercise.speedQuestion(Math.ceil(remainingMs / 1000))}
+            {score.combo >= 3 && <span className="combo"> · {t.exercise.inARow(score.combo)}</span>}
           </p>
           <div className={`speed-card${flash ? ` flash-${flash}` : ""}`}>
             <span className="flashcard-word target-text">{card.word.target}</span>
@@ -100,10 +100,10 @@ export function SpeedGame({ pool, onFinish, onQuit }: SpeedGameProps) {
           </div>
           <div className="grade-buttons">
             <button className="button button-miss" onClick={() => answer(false)}>
-              <span className="option-key">←</span> Wrong
+              <span className="option-key">←</span> {t.exercise.wrong}
             </button>
             <button className="button button-hit" onClick={() => answer(true)}>
-              Right <span className="option-key">→</span>
+              {t.exercise.right} <span className="option-key">→</span>
             </button>
           </div>
         </div>

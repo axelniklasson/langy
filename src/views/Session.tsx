@@ -11,7 +11,6 @@ import { TypeExercise } from "../exercises/TypeExercise";
 import { SessionBar, type AnswerDetail, type ExerciseProps, type SessionSummary } from "../exercises/shared";
 import {
   MAX_RETRIES,
-  MODES,
   XP_PER_ANSWER,
   XP_SESSION_BONUS,
   buildQueue,
@@ -37,12 +36,6 @@ const EXERCISES: Record<ItemKind, (props: ExerciseProps) => ReactNode> = {
 /** Question kinds that already played the word, so the feedback panel stays quiet. */
 const HEARD_IN_PROMPT: ItemKind[] = ["type-source", "listen-type", "dictation", "choice-source", "listen-choice"];
 
-const HEADLINES: Record<Verdict, string[]> = {
-  correct: ["Correct!", "Nice!", "That's it!", "Spot on!"],
-  almost: ["Almost perfect"],
-  wrong: ["Not quite", "Keep at it"],
-};
-
 interface Feedback {
   verdict: Verdict;
   headline: string;
@@ -58,7 +51,7 @@ interface QuizProps {
 
 /** Runs one question at a time, re-asking missed words before the session ends. */
 function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
-  const { actions, state } = useStore();
+  const { actions, state, t } = useStore();
   const [queue, setQueue] = useState(initialQueue);
   const [index, setIndex] = useState(0);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -69,7 +62,8 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
   const Exercise = EXERCISES[item.kind];
 
   useEffect(() => {
-    if (feedback) continueButton.current?.focus();
+    // The panel slides in from below the screen; without preventScroll the page would jump to follow it.
+    if (feedback) continueButton.current?.focus({ preventScroll: true });
   }, [feedback]);
 
   const advance = (length: number) => {
@@ -87,18 +81,18 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
   const onAnswer = (verdict: Verdict, detail: AnswerDetail = {}) => {
     if (feedback) return;
     const ok = verdict !== "wrong";
-    const t = tally.current;
+    const counts = tally.current;
 
     // Only the first encounter with a word in a session moves it between review boxes.
-    if (!t.reviewed.has(item.word.id)) {
-      t.reviewed.add(item.word.id);
+    if (!counts.reviewed.has(item.word.id)) {
+      counts.reviewed.add(item.word.id);
       actions.reviewWord(item.word.id, ok);
     }
     if (item.attempt === 0) {
-      t.total++;
+      counts.total++;
       if (ok) {
-        t.correct++;
-        t.xp += XP_PER_ANSWER;
+        counts.correct++;
+        counts.xp += XP_PER_ANSWER;
         actions.addXp(XP_PER_ANSWER);
       }
     }
@@ -115,7 +109,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
       advance(length);
       return;
     }
-    const headlines = HEADLINES[verdict];
+    const headlines = t.session[verdict];
     setFeedback({
       verdict,
       headline: headlines[Math.floor(Math.random() * headlines.length)],
@@ -127,7 +121,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
     <>
       <SessionBar progress={(index + (feedback ? 1 : 0)) / queue.length} onQuit={onQuit} />
       <div className="session-body">
-        {item.attempt > 0 && <p className="retry-badge">Let's try this one again</p>}
+        {item.attempt > 0 && <p className="retry-badge">{t.session.retry}</p>}
         <Exercise key={item.key} item={item} pool={pool} locked={!!feedback} onAnswer={onAnswer} />
       </div>
       {feedback && (
@@ -137,7 +131,12 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
               <strong>{feedback.headline}</strong>
               {feedback.note && <span>{feedback.note}</span>}
               <div className="feedback-word">
-                <AudioButton word={item.word} size="small" autoPlay={!HEARD_IN_PROMPT.includes(item.kind)} hideIfSilent />
+                <AudioButton
+                  word={item.word}
+                  size="small"
+                  autoPlay={!HEARD_IN_PROMPT.includes(item.kind)}
+                  hideIfSilent
+                />
                 <span>
                   <span className="target-text">{item.word.target}</span>
                   {item.word.romanization && <span className="romanization"> {item.word.romanization}</span>}
@@ -146,7 +145,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
               </div>
             </div>
             <button ref={continueButton} className="button button-feedback" onClick={() => advance(queue.length)}>
-              Continue
+              {t.common.continue}
             </button>
           </div>
         </footer>
@@ -156,7 +155,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
 }
 
 interface SummaryProps {
-  title: string;
+  mode: ExerciseMode;
   summary: SessionSummary;
   elapsedMs: number;
   goalWasMet: boolean;
@@ -164,8 +163,8 @@ interface SummaryProps {
   onExit: () => void;
 }
 
-function Summary({ title, summary, elapsedMs, goalWasMet, onAgain, onExit }: SummaryProps) {
-  const { state, streak, xpToday } = useStore();
+function Summary({ mode, summary, elapsedMs, goalWasMet, onAgain, onExit }: SummaryProps) {
+  const { state, streak, xpToday, t } = useStore();
   const { dailyGoal, soundEffects } = state.settings;
   const goalMet = xpToday >= dailyGoal;
   const accuracy = summary.total ? Math.round((summary.correct / summary.total) * 100) : 0;
@@ -178,48 +177,45 @@ function Summary({ title, summary, elapsedMs, goalWasMet, onAgain, onExit }: Sum
   return (
     <div className="session-body summary">
       <div className="summary-emoji">{accuracy === 100 ? "🏆" : accuracy >= 70 ? "🎉" : "💪"}</div>
-      <h1>{title} complete</h1>
+      <div className="summary-heading">
+        <h1>{t.session.done}</h1>
+        <p className="muted">{t.modes[mode].title}</p>
+      </div>
       <div className="summary-stats">
         <div className="stat stat-xp">
           <span className="stat-value">+{summary.xp}</span>
-          <span className="stat-label">XP earned</span>
+          <span className="stat-label">{t.session.xpEarned}</span>
         </div>
         <div className="stat stat-accuracy">
           <span className="stat-value">{accuracy}%</span>
-          <span className="stat-label">
-            {summary.correct} of {summary.total} right
-          </span>
+          <span className="stat-label">{t.session.accuracy(summary.correct, summary.total)}</span>
         </div>
         <div className="stat stat-time">
           <span className="stat-value">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
           </span>
-          <span className="stat-label">Time</span>
+          <span className="stat-label">{t.session.time}</span>
         </div>
       </div>
 
       {goalMet ? (
-        <div className={`streak-banner${goalWasMet ? "" : " is-new"}`}>
+        <div className="streak-banner">
           <Icon name="flame" size={28} />
           <div>
-            <strong>
-              {streak} day{streak === 1 ? "" : "s"} streak
-            </strong>
-            <span>{goalWasMet ? "Today's goal was already in the bag." : "Daily goal reached. See you tomorrow!"}</span>
+            <strong>{t.session.streak(streak)}</strong>
+            <span>{goalWasMet ? t.session.goalAlready : t.session.goalNew}</span>
           </div>
         </div>
       ) : (
-        <p className="muted">
-          {xpToday} of {dailyGoal} XP today. {dailyGoal - xpToday} more to reach your daily goal.
-        </p>
+        <p className="muted">{t.session.goalRemaining(xpToday, dailyGoal)}</p>
       )}
 
       <div className="summary-actions">
         <button className="button button-secondary" onClick={onAgain}>
-          Go again
+          {t.session.again}
         </button>
         <button className="button button-primary" onClick={onExit} autoFocus>
-          Continue
+          {t.common.continue}
         </button>
       </div>
     </div>
@@ -232,9 +228,8 @@ interface SessionProps {
 }
 
 export function Session({ mode, onExit }: SessionProps) {
-  const { words, targetLang, state, xpToday } = useStore();
+  const { words, targetLang, state, xpToday, t } = useStore();
   const { sessionLength, ttsFallback, dailyGoal } = state.settings;
-  const info = MODES.find((m) => m.mode === mode) ?? MODES[0];
   const [round, setRound] = useState(0);
   const [summary, setSummary] = useState<{ result: SessionSummary; elapsedMs: number } | null>(null);
 
@@ -276,7 +271,7 @@ export function Session({ mode, onExit }: SessionProps) {
   if (summary) {
     content = (
       <Summary
-        title={info.title}
+        mode={mode}
         summary={summary.result}
         elapsedMs={summary.elapsedMs}
         goalWasMet={setup.goalWasMet}
@@ -293,10 +288,10 @@ export function Session({ mode, onExit }: SessionProps) {
   } else {
     content = (
       <div className="session-body summary">
-        <h1>Nothing to practise yet</h1>
-        <p className="muted">Add some words to your glossary first.</p>
+        <h1>{t.session.emptyTitle}</h1>
+        <p className="muted">{t.session.emptyBody}</p>
         <button className="button button-primary" onClick={onExit}>
-          Back
+          {t.common.back}
         </button>
       </div>
     );

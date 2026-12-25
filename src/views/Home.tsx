@@ -1,20 +1,18 @@
 import { useMemo } from "react";
 import { Icon } from "../components/Icon";
-import { MASTERY_LABEL, isDue, mastery, type Mastery } from "../srs";
+import { MASTERY_LEVELS, isDue, mastery, type Mastery } from "../srs";
 import { useStore } from "../store";
 import { MAX_FREEZES, addDays, parseDay } from "../streak";
 import type { ExerciseMode } from "../types";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HEATMAP_WEEKS = 14;
-const LEVELS: Mastery[] = ["new", "learning", "familiar", "mastered"];
 
 interface HomeProps {
   onStart: (mode: ExerciseMode) => void;
   onNavigate: (view: "glossary" | "practice") => void;
 }
 
-function GoalRing({ value, goal }: { value: number; goal: number }) {
+function GoalRing({ value, goal, label }: { value: number; goal: number; label: string }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   const fraction = Math.min(1, value / goal);
@@ -33,14 +31,14 @@ function GoalRing({ value, goal }: { value: number; goal: number }) {
       </svg>
       <div className="goal-ring-label">
         <strong>{value}</strong>
-        <span>of {goal} XP</span>
+        <span>{label}</span>
       </div>
     </div>
   );
 }
 
 export function Home({ onStart, onNavigate }: HomeProps) {
-  const { words, state, streak, xpToday, today, sourceLang, targetLang } = useStore();
+  const { words, state, streak, xpToday, today, sourceName, targetName, t } = useStore();
   const { progress, settings } = state;
 
   const counts = useMemo(() => {
@@ -58,15 +56,16 @@ export function Home({ onStart, onNavigate }: HomeProps) {
   const week = useMemo(() => {
     const done = new Set(progress.goalDays);
     const frozen = new Set(progress.frozenDays);
+    const weekday = new Intl.DateTimeFormat(t.locale, { weekday: "short" });
     return Array.from({ length: 7 }, (_, i) => {
       const day = addDays(today, i - 6);
       return {
         day,
-        label: WEEKDAYS[parseDay(day).getDay()],
+        label: weekday.format(parseDay(day)).replace(".", ""),
         status: done.has(day) ? "done" : frozen.has(day) ? "frozen" : day === today ? "today" : "missed",
       };
     });
-  }, [progress.goalDays, progress.frozenDays, today]);
+  }, [progress.goalDays, progress.frozenDays, today, t.locale]);
 
   const heatmap = useMemo(() => {
     // Columns are weeks starting on Monday, ending with the current week.
@@ -83,60 +82,54 @@ export function Home({ onStart, onNavigate }: HomeProps) {
   const goalMet = xpToday >= settings.dailyGoal;
   const hasWords = words.length > 0;
 
-  let lessonHint: string;
-  if (!hasWords) lessonHint = `Start by adding a few ${targetLang.name} words to your glossary.`;
-  else if (counts.due > 0) lessonHint = `${counts.due} ${counts.due === 1 ? "word is" : "words are"} due for review.`;
-  else if (counts.byLevel.new > 0) lessonHint = `${counts.byLevel.new} new ${counts.byLevel.new === 1 ? "word" : "words"} waiting to be learned.`;
-  else lessonHint = "You're all caught up. Extra practice never hurts.";
+  let hint: string;
+  if (!hasWords) hint = t.home.hintEmpty(targetName);
+  else if (counts.due > 0) hint = t.home.hintDue(counts.due);
+  else if (counts.byLevel.new > 0) hint = t.home.hintNew(counts.byLevel.new);
+  else hint = t.home.hintCaughtUp;
 
   return (
     <div className="view">
       <section className="hero">
         <div className="hero-streak">
           <div className={`flame${streak > 0 ? " is-lit" : ""}`}>
-            <Icon name="flame" size={56} />
+            <Icon name="flame" size={52} />
           </div>
           <div>
             <div className="hero-number">{streak}</div>
-            <div className="hero-caption">day streak</div>
+            <div className="hero-caption">{t.home.streakCaption(streak)}</div>
           </div>
         </div>
 
         <div className="hero-main">
-          <h1>
-            {goalMet
-              ? "Goal reached today!"
-              : streak > 0
-                ? "Keep the streak alive"
-                : `Learn ${targetLang.name} from ${sourceLang.name}`}
-          </h1>
-          <p className="muted">{lessonHint}</p>
+          <h1>{goalMet ? t.home.goalReached : streak > 0 ? t.home.keepStreak : t.home.learn(targetName, sourceName)}</h1>
+          <p className="muted">{hint}</p>
           {hasWords ? (
             <div className="hero-actions">
               <button className="button button-primary button-large" onClick={() => onStart("lesson")}>
-                {goalMet ? "Practise more" : "Start lesson"}
+                {goalMet ? t.home.practiseMore : t.home.startLesson}
               </button>
               <button className="button button-secondary button-large" onClick={() => onNavigate("practice")}>
-                More exercises
+                {t.home.moreExercises}
               </button>
             </div>
           ) : (
             <div className="hero-actions">
               <button className="button button-primary button-large" onClick={() => onNavigate("glossary")}>
-                <Icon name="plus" /> Add words
+                <Icon name="plus" size={18} /> {t.home.addWords}
               </button>
             </div>
           )}
         </div>
 
-        <GoalRing value={xpToday} goal={settings.dailyGoal} />
+        <GoalRing value={xpToday} goal={settings.dailyGoal} label={t.home.ofGoal(settings.dailyGoal)} />
       </section>
 
       <section className="card">
         <div className="card-title">
-          <h2>This week</h2>
-          <span className="freezes" title="A streak freeze covers one missed day. You earn one for every 7-day streak.">
-            <Icon name="snow" size={16} /> {progress.freezes} of {MAX_FREEZES} streak freezes
+          <h2>{t.home.thisWeek}</h2>
+          <span className="freezes" title={t.home.freezesHelp}>
+            <Icon name="snow" size={16} /> {t.home.freezes(progress.freezes, MAX_FREEZES)}
           </span>
         </div>
         <div className="week">
@@ -146,7 +139,7 @@ export function Home({ onStart, onNavigate }: HomeProps) {
                 {d.status === "done" && <Icon name="check" size={18} />}
                 {d.status === "frozen" && <Icon name="snow" size={18} />}
               </span>
-              <span className="week-label">{d.day === today ? "Today" : d.label}</span>
+              <span className="week-label">{d.day === today ? t.home.today : d.label}</span>
             </div>
           ))}
         </div>
@@ -155,39 +148,40 @@ export function Home({ onStart, onNavigate }: HomeProps) {
       <section className="stats">
         <div className="stat">
           <span className="stat-value">{words.length}</span>
-          <span className="stat-label">Words</span>
+          <span className="stat-label">{t.home.statWords}</span>
         </div>
         <div className="stat">
           <span className="stat-value">{counts.byLevel.mastered}</span>
-          <span className="stat-label">Mastered</span>
+          <span className="stat-label">{t.home.statMastered}</span>
         </div>
         <div className="stat">
           <span className="stat-value">{progress.totalXp}</span>
-          <span className="stat-label">Total XP</span>
+          <span className="stat-label">{t.home.statTotalXp}</span>
         </div>
         <div className="stat">
           <span className="stat-value">{Math.max(progress.longestStreak, streak)}</span>
-          <span className="stat-label">Longest streak</span>
+          <span className="stat-label">{t.home.statLongest}</span>
         </div>
       </section>
 
       {hasWords && (
         <section className="card">
           <div className="card-title">
-            <h2>Glossary progress</h2>
+            <h2>{t.home.progress}</h2>
             <button className="link" onClick={() => onNavigate("glossary")}>
-              Open glossary
+              {t.home.openGlossary}
             </button>
           </div>
-          <div className="mastery-bar" role="img" aria-label="Words by level">
-            {LEVELS.filter((level) => counts.byLevel[level] > 0).map((level) => (
+          <div className="mastery-bar" role="img" aria-label={t.home.byLevel}>
+            {MASTERY_LEVELS.filter((level) => counts.byLevel[level] > 0).map((level) => (
               <div key={level} className={`mastery-segment pill-${level}`} style={{ flexGrow: counts.byLevel[level] }} />
             ))}
           </div>
           <div className="mastery-legend">
-            {LEVELS.map((level) => (
+            {MASTERY_LEVELS.map((level) => (
               <span key={level}>
-                <i className={`legend-dot pill-${level}`} /> {MASTERY_LABEL[level]} <b>{counts.byLevel[level]}</b>
+                <i className={`legend-dot pill-${level}`} />
+                {t.mastery[level]} <b>{counts.byLevel[level]}</b>
               </span>
             ))}
           </div>
@@ -196,8 +190,8 @@ export function Home({ onStart, onNavigate }: HomeProps) {
 
       <section className="card">
         <div className="card-title">
-          <h2>Activity</h2>
-          <span className="muted">{progress.sessions} sessions completed</span>
+          <h2>{t.home.activity}</h2>
+          <span className="muted">{t.home.sessions(progress.sessions)}</span>
         </div>
         <div className="heatmap" style={{ gridTemplateColumns: `repeat(${HEATMAP_WEEKS}, 1fr)` }}>
           {heatmap.map((cell) => (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useStore } from "../store";
 import { Icon } from "./Icon";
 
 interface ModalProps {
@@ -8,6 +9,7 @@ interface ModalProps {
 }
 
 export function Modal({ title, onClose, children }: ModalProps) {
+  const { t } = useStore();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -29,7 +31,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
       <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <header className="modal-header">
           <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label="Close">
+          <button className="icon-button" onClick={onClose} aria-label={t.common.close}>
             <Icon name="close" />
           </button>
         </header>

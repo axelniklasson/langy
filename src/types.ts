@@ -1,3 +1,5 @@
+import type { UiLanguage } from "./i18n";
+
 export interface Language {
   /** Stable identifier. Built-ins use ISO 639 codes; custom languages get a generated id. */
   code: string;
@@ -62,6 +64,8 @@ export interface Settings {
   /** Use the browser's text-to-speech when a word has no recording. */
   ttsFallback: boolean;
   soundEffects: boolean;
+  /** Language of the interface itself, independent of the languages being studied. */
+  uiLanguage: UiLanguage;
 }
 
 export interface AppState {

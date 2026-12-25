@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SAMPLE_RATE, cleanRecording, encodeWav } from "./cleanAudio";
 import { getAudio } from "./db";
 import type { Language, Word } from "./types";
 
@@ -6,7 +7,60 @@ import type { Language, Word } from "./types";
 // Playback of recordings
 
 const urlCache = new Map<string, string>();
-let currentAudio: HTMLAudioElement | undefined;
+
+/**
+ * One shared element plays every clip. iOS only lets an audio element start
+ * outside a tap once that same element has been started by a tap, so a fresh
+ * element per clip would stay silent whenever playback follows a storage read
+ * or starts by itself in an exercise.
+ */
+let player: HTMLAudioElement | undefined;
+let finishCurrent: (() => void) | undefined;
+/** Counts play and stop requests, so a clip that loads late does not override a newer one. */
+let playbackRequest = 0;
+
+/** The iOS audio session; absent in other browsers. */
+interface AudioSession {
+  type: "auto" | "playback" | "play-and-record";
+}
+
+function setAudioSession(type: AudioSession["type"]): void {
+  const session = (navigator as Navigator & { audioSession?: AudioSession }).audioSession;
+  if (!session) return;
+  try {
+    session.type = type;
+  } catch {
+    // Older iOS versions reject some session types; playback still works without it.
+  }
+}
+
+const UNLOCK_EVENTS = ["touchend", "click", "keydown"] as const;
+let unlocked = false;
+
+function markUnlocked(): void {
+  if (unlocked) return;
+  unlocked = true;
+  for (const type of UNLOCK_EVENTS) document.removeEventListener(type, unlockAudio, true);
+}
+
+/** Starts the shared player (and Web Audio) from a tap or key press, until one succeeds. */
+function unlockAudio(): void {
+  void audioContext?.resume();
+  // A clip that is already playing proves the player works; do not cut it off.
+  if (unlocked || finishCurrent) return;
+  setAudioSession("playback");
+  player ??= new Audio();
+  const silence = URL.createObjectURL(encodeWav(new Float32Array(SAMPLE_RATE / 20), SAMPLE_RATE));
+  player.src = silence;
+  player
+    .play()
+    .then(markUnlocked, () => {})
+    .finally(() => URL.revokeObjectURL(silence));
+}
+
+if (typeof document !== "undefined") {
+  for (const type of UNLOCK_EVENTS) document.addEventListener(type, unlockAudio, true);
+}
 
 export function forgetAudioUrl(id: string): void {
   const url = urlCache.get(id);
@@ -15,20 +69,30 @@ export function forgetAudioUrl(id: string): void {
 }
 
 export function stopPlayback(): void {
-  currentAudio?.pause();
-  currentAudio = undefined;
+  playbackRequest++;
+  player?.pause();
+  finishCurrent?.();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
 function playUrl(url: string): Promise<void> {
   stopPlayback();
-  const audio = new Audio(url);
-  currentAudio = audio;
+  const audio = (player ??= new Audio());
   return new Promise((resolve) => {
-    audio.onended = () => resolve();
-    audio.onpause = () => resolve();
-    audio.onerror = () => resolve();
-    audio.play().catch(() => resolve());
+    const finish = () => {
+      if (finishCurrent !== finish) return;
+      finishCurrent = undefined;
+      resolve();
+    };
+    finishCurrent = finish;
+    audio.onended = finish;
+    audio.onerror = finish;
+    // The pause event of the clip this one replaced arrives late; by then this clip is running.
+    audio.onpause = () => {
+      if (audio.paused) finish();
+    };
+    audio.src = url;
+    audio.play().then(markUnlocked, finish);
   });
 }
 
@@ -40,10 +104,13 @@ export function playBlob(blob: Blob): Promise<void> {
 export async function playAudioId(id: string): Promise<boolean> {
   let url = urlCache.get(id);
   if (!url) {
+    stopPlayback();
+    const request = playbackRequest;
     const blob = await getAudio(id);
     if (!blob) return false;
-    url = URL.createObjectURL(blob);
+    url = urlCache.get(id) ?? URL.createObjectURL(blob);
     urlCache.set(id, url);
+    if (request !== playbackRequest) return true;
   }
   await playUrl(url);
   return true;
@@ -134,8 +201,11 @@ export function useRecorder() {
 
   const cleanup = useCallback(() => {
     window.clearInterval(timerRef.current);
-    recorderRef.current?.stream.getTracks().forEach((t) => t.stop());
+    if (!recorderRef.current) return;
+    recorderRef.current.stream.getTracks().forEach((t) => t.stop());
     recorderRef.current = undefined;
+    // Without this, iOS keeps routing sound to the quiet earpiece after a recording.
+    setAudioSession("playback");
   }, []);
 
   useEffect(() => cleanup, [cleanup]);
@@ -143,13 +213,18 @@ export function useRecorder() {
   const start = useCallback(async () => {
     if (!supported || recorderRef.current) return;
     let stream: MediaStream;
+    stopPlayback();
+    setAudioSession("play-and-record");
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Ask the browser for its own voice processing; cleanRecording does the rest.
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true },
+      });
     } catch {
+      setAudioSession("playback");
       setStatus("denied");
       return;
     }
-    stopPlayback();
     const recorder = new MediaRecorder(stream);
     recorderRef.current = recorder;
     const startedAt = Date.now();
@@ -159,10 +234,11 @@ export function useRecorder() {
     setStatus("recording");
   }, [supported]);
 
-  const stop = useCallback((): Promise<Blob | undefined> => {
+  /** Ends the recording and returns it with silence trimmed and noise reduced. */
+  const stop = useCallback(async (): Promise<Blob | undefined> => {
     const recorder = recorderRef.current;
-    if (!recorder) return Promise.resolve(undefined);
-    return new Promise((resolve) => {
+    if (!recorder) return undefined;
+    const raw = await new Promise<Blob | undefined>((resolve) => {
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
@@ -175,6 +251,7 @@ export function useRecorder() {
       };
       recorder.stop();
     });
+    return raw && cleanRecording(raw);
   }, [cleanup]);
 
   return { status, elapsedMs, start, stop };

@@ -1,25 +1,28 @@
 import { useMemo, useState } from "react";
+import { loosen } from "../answers";
+import { canPlay, useVoicesVersion } from "../audio";
 import { AudioButton } from "../components/AudioButton";
 import { BulkAdd } from "../components/BulkAdd";
 import { Icon } from "../components/Icon";
 import { WordForm } from "../components/WordForm";
-import { loosen } from "../answers";
-import { MASTERY_LABEL, mastery, type Mastery } from "../srs";
+import { capitalize, type Dict } from "../i18n";
+import { MASTERY_LEVELS, mastery, type Mastery } from "../srs";
 import { useStore } from "../store";
 import type { Word } from "../types";
 
 type Dialog = { kind: "add" } | { kind: "edit"; word: Word } | { kind: "bulk" } | null;
 type SortKey = "newest" | "source" | "target" | "weakest";
 
-const SORTS: Record<SortKey, { label: string; compare: (a: Word, b: Word) => number }> = {
-  newest: { label: "Newest first", compare: (a, b) => b.createdAt - a.createdAt },
-  source: { label: "A to Z (meaning)", compare: (a, b) => a.source.localeCompare(b.source) },
-  target: { label: "A to Z (word)", compare: (a, b) => a.target.localeCompare(b.target) },
-  weakest: { label: "Weakest first", compare: (a, b) => a.box - b.box || b.wrong - a.wrong },
+const SORTS: Record<SortKey, { label: (t: Dict) => string; compare: (a: Word, b: Word) => number }> = {
+  newest: { label: (t) => t.glossary.sortNewest, compare: (a, b) => b.createdAt - a.createdAt },
+  source: { label: (t) => t.glossary.sortSource, compare: (a, b) => a.source.localeCompare(b.source) },
+  target: { label: (t) => t.glossary.sortTarget, compare: (a, b) => a.target.localeCompare(b.target) },
+  weakest: { label: (t) => t.glossary.sortWeakest, compare: (a, b) => a.box - b.box || b.wrong - a.wrong },
 };
 
 export function Glossary() {
-  const { words, sourceLang, targetLang, actions } = useStore();
+  const { words, sourceLang, targetLang, sourceName, targetName, state, actions, t } = useStore();
+  useVoicesVersion();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<Mastery | "all">("all");
@@ -40,24 +43,24 @@ export function Glossary() {
   }, [words, query, level, tag, sort]);
 
   const remove = (word: Word) => {
-    if (window.confirm(`Delete “${word.target}” (${word.source}) from the glossary?`)) void actions.deleteWord(word.id);
+    if (window.confirm(t.glossary.confirmRemove(word.target, word.source))) void actions.deleteWord(word.id);
   };
 
   return (
     <div className="view">
       <header className="view-header">
         <div>
-          <h1>Glossary</h1>
+          <h1>{t.glossary.title}</h1>
           <p className="muted">
-            {words.length} {words.length === 1 ? "word" : "words"} · {sourceLang.name} → {targetLang.name}
+            {t.common.words(words.length)} · {capitalize(sourceName)} → {capitalize(targetName)}
           </p>
         </div>
         <div className="view-actions">
           <button className="button button-secondary" onClick={() => setDialog({ kind: "bulk" })}>
-            Add many
+            {t.glossary.addMany}
           </button>
           <button className="button button-primary" onClick={() => setDialog({ kind: "add" })}>
-            <Icon name="plus" /> Add word
+            <Icon name="plus" size={18} /> {t.glossary.addWord}
           </button>
         </div>
       </header>
@@ -65,65 +68,66 @@ export function Glossary() {
       {words.length === 0 ? (
         <div className="empty">
           <div className="empty-emoji">{targetLang.emoji}</div>
-          <h2>Your {targetLang.name} glossary is empty</h2>
-          <p className="muted">
-            Add a word with its meaning in {sourceLang.name} and record how it sounds. Everything you add becomes
-            material for lessons and quizzes.
-          </p>
+          <h2>{t.glossary.emptyTitle(targetName)}</h2>
+          <p className="muted">{t.glossary.emptyBody(sourceName)}</p>
           <button className="button button-primary" onClick={() => setDialog({ kind: "add" })}>
-            <Icon name="plus" /> Add your first word
+            <Icon name="plus" size={18} /> {t.glossary.addFirst}
           </button>
         </div>
       ) : (
         <>
           <div className="toolbar">
             <label className="search">
-              <Icon name="search" size={18} />
+              <Icon name="search" size={16} />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search words, meanings, notes"
-                aria-label="Search the glossary"
+                placeholder={t.glossary.search}
+                aria-label={t.glossary.searchLabel}
               />
             </label>
-            <select value={level} onChange={(e) => setLevel(e.target.value as Mastery | "all")} aria-label="Filter by level">
-              <option value="all">All levels</option>
-              {(Object.keys(MASTERY_LABEL) as Mastery[]).map((m) => (
+            <select
+              value={level}
+              onChange={(e) => setLevel(e.target.value as Mastery | "all")}
+              aria-label={t.glossary.filterLevel}
+            >
+              <option value="all">{t.glossary.allLevels}</option>
+              {MASTERY_LEVELS.map((m) => (
                 <option key={m} value={m}>
-                  {MASTERY_LABEL[m]}
+                  {t.mastery[m]}
                 </option>
               ))}
             </select>
             {tags.length > 0 && (
-              <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filter by tag">
-                <option value="all">All tags</option>
-                {tags.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+              <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label={t.glossary.filterTag}>
+                <option value="all">{t.glossary.allTags}</option>
+                {tags.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </select>
             )}
-            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label={t.glossary.sort}>
               {(Object.keys(SORTS) as SortKey[]).map((key) => (
                 <option key={key} value={key}>
-                  {SORTS[key].label}
+                  {SORTS[key].label(t)}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="glossary" role="table" aria-label="Glossary">
+          <div className="glossary" role="table" aria-label={t.glossary.title}>
             <div className="glossary-head" role="row">
               <span role="columnheader">
-                {sourceLang.emoji} {sourceLang.name}
+                {sourceLang.emoji} {capitalize(sourceName)}
               </span>
               <span role="columnheader">
-                {targetLang.emoji} {targetLang.name}
+                {targetLang.emoji} {capitalize(targetName)}
               </span>
-              <span role="columnheader">Level</span>
-              <span role="columnheader" aria-label="Actions" />
+              <span role="columnheader">{t.glossary.level}</span>
+              <span role="columnheader" />
             </div>
             {visible.map((word) => {
               const m = mastery(word);
@@ -134,36 +138,52 @@ export function Glossary() {
                     {word.notes && <span className="notes">{word.notes}</span>}
                     {word.tags.length > 0 && (
                       <span className="tags">
-                        {word.tags.map((t) => (
-                          <button key={t} className="tag" onClick={() => setTag(t)}>
-                            {t}
+                        {word.tags.map((name) => (
+                          <button key={name} className="tag" onClick={() => setTag(name)}>
+                            {name}
                           </button>
                         ))}
                       </span>
                     )}
                   </span>
                   <span role="cell" className="cell-target">
-                    <AudioButton word={word} />
+                    {canPlay(word, targetLang, state.settings.ttsFallback) ? (
+                      <AudioButton word={word} />
+                    ) : (
+                      // Nothing to play yet: the same spot invites a recording instead.
+                      <button
+                        className="add-recording"
+                        onClick={() => setDialog({ kind: "edit", word })}
+                        aria-label={t.glossary.addRecording}
+                        title={t.glossary.addRecording}
+                      >
+                        <Icon name="mic" size={16} />
+                      </button>
+                    )}
                     <span className="cell-target-text">
                       <span className="target-text">{word.target}</span>
                       {word.romanization && <span className="romanization">{word.romanization}</span>}
                     </span>
                   </span>
                   <span role="cell">
-                    <span className={`pill pill-${m}`}>{MASTERY_LABEL[m]}</span>
+                    <span className={`pill pill-${m}`}>{t.mastery[m]}</span>
                   </span>
                   <span role="cell" className="row-actions">
-                    <button className="icon-button" onClick={() => setDialog({ kind: "edit", word })} aria-label={`Edit ${word.target}`}>
-                      <Icon name="edit" size={18} />
+                    <button
+                      className="icon-button"
+                      onClick={() => setDialog({ kind: "edit", word })}
+                      aria-label={t.glossary.edit(word.target)}
+                    >
+                      <Icon name="edit" size={16} />
                     </button>
-                    <button className="icon-button" onClick={() => remove(word)} aria-label={`Delete ${word.target}`}>
-                      <Icon name="trash" size={18} />
+                    <button className="icon-button" onClick={() => remove(word)} aria-label={t.glossary.remove(word.target)}>
+                      <Icon name="trash" size={16} />
                     </button>
                   </span>
                 </div>
               );
             })}
-            {visible.length === 0 && <p className="muted glossary-none">No words match these filters.</p>}
+            {visible.length === 0 && <p className="muted glossary-none">{t.glossary.noMatches}</p>}
           </div>
         </>
       )}

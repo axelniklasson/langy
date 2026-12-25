@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import type { ExerciseProps } from "./shared";
 
 export function FlashcardExercise({ item, onAnswer }: ExerciseProps) {
-  const { sourceLang } = useStore();
+  const { sourceName, t } = useStore();
   const { word } = item;
   const [flipped, setFlipped] = useState(false);
 
@@ -27,15 +27,13 @@ export function FlashcardExercise({ item, onAnswer }: ExerciseProps) {
 
   return (
     <div className="exercise">
-      <p className="instruction">
-        {flipped ? "Did you know it?" : `Think of the meaning in ${sourceLang.name}, then flip the card`}
-      </p>
+      <p className="instruction">{flipped ? t.exercise.cardKnew : t.exercise.cardThink(sourceName)}</p>
       <div
         className={`flashcard${flipped ? " is-flipped" : ""}`}
         onClick={() => setFlipped(true)}
         role="button"
         tabIndex={0}
-        aria-label={flipped ? "Flashcard, answer showing" : "Flashcard, tap to flip"}
+        aria-label={flipped ? t.exercise.cardBack : t.exercise.cardFront}
       >
         <AudioButton word={word} autoPlay hideIfSilent />
         <span className="flashcard-word target-text">{word.target}</span>
@@ -46,17 +44,17 @@ export function FlashcardExercise({ item, onAnswer }: ExerciseProps) {
             {word.notes && <span className="notes">{word.notes}</span>}
           </div>
         ) : (
-          <span className="flashcard-hint">Tap or press space to flip</span>
+          <span className="flashcard-hint">{t.exercise.cardHint}</span>
         )}
       </div>
 
       {flipped && (
         <div className="grade-buttons">
           <button className="button button-miss" onClick={() => onAnswer("wrong", { skipFeedback: true })}>
-            <span className="option-key">1</span> Still learning
+            <span className="option-key">1</span> {t.exercise.stillLearning}
           </button>
           <button className="button button-hit" onClick={() => onAnswer("correct", { skipFeedback: true })}>
-            <span className="option-key">2</span> Knew it
+            <span className="option-key">2</span> {t.exercise.knewIt}
           </button>
         </div>
       )}

@@ -1,17 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { forgetAudioUrl } from "./audio";
+import { cleanRecording } from "./cleanAudio";
 import { clearAudio, deleteAudio, getAllAudio, loadState, putAudio, saveState } from "./db";
+import { DEFAULT_UI_LANGUAGE, DICTS, languageName, type Dict } from "./i18n";
 import { DEFAULT_SOURCE_LANG, DEFAULT_TARGET_LANG, findLanguage } from "./languages";
 import { review } from "./srs";
 import { applyFreezes, awardXp, currentStreak, dayKey } from "./streak";
 import type { AppState, Course, Language, Settings, Word } from "./types";
 
-export const GOAL_OPTIONS = [
-  { xp: 10, label: "Casual" },
-  { xp: 20, label: "Regular" },
-  { xp: 40, label: "Serious" },
-  { xp: 60, label: "Intense" },
-];
+/** Daily XP goals on offer; their names live in the translations. */
+export const GOAL_OPTIONS = [10, 20, 40, 60];
 
 export interface WordInput {
   source: string;
@@ -28,7 +26,7 @@ interface ExportFile {
   version: 1;
   exportedAt: string;
   state: AppState;
-  audio: { id: string; type: string; base64: string }[];
+  audio: { id: string; type: string; base64: string; cleaned?: boolean }[];
 }
 
 function newId(): string {
@@ -57,7 +55,13 @@ function defaultState(): AppState {
       totalXp: 0,
       sessions: 0,
     },
-    settings: { dailyGoal: 20, sessionLength: 10, ttsFallback: true, soundEffects: true },
+    settings: {
+      dailyGoal: 20,
+      sessionLength: 10,
+      ttsFallback: true,
+      soundEffects: true,
+      uiLanguage: DEFAULT_UI_LANGUAGE,
+    },
   };
 }
 
@@ -252,7 +256,7 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
         version: 1,
         exportedAt: new Date().toISOString(),
         state: getState(),
-        audio: audio.map((a) => ({ id: a.id, type: a.type, base64: toBase64(a.data) })),
+        audio: audio.map((a) => ({ id: a.id, type: a.type, base64: toBase64(a.data), cleaned: a.cleaned })),
       };
       return new Blob([JSON.stringify(file)], { type: "application/json" });
     },
@@ -265,7 +269,7 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
     async importData(text: string): Promise<{ words: number }> {
       const file = JSON.parse(text) as Partial<ExportFile>;
       if (file.app !== "langy" || !file.state || !Array.isArray(file.state.words)) {
-        throw new Error("This does not look like a Langy backup file.");
+        throw new Error("Not a Langy backup file");
       }
       const incoming = hydrate(file.state);
       const current = getState();
@@ -273,7 +277,9 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
       const newWords = incoming.words.filter((w) => !knownWords.has(w.id));
       const wantedAudio = new Set(newWords.map((w) => w.audioId).filter(Boolean));
       for (const clip of file.audio ?? []) {
-        if (wantedAudio.has(clip.id)) await putAudio(clip.id, new Blob([fromBase64(clip.base64)], { type: clip.type }));
+        if (!wantedAudio.has(clip.id)) continue;
+        const blob = new Blob([fromBase64(clip.base64)], { type: clip.type });
+        await putAudio(clip.id, clip.cleaned ? blob : await cleanRecording(blob));
       }
       setState((state) => {
         const courseIds = new Set(state.courses.map((c) => c.id));
@@ -292,6 +298,16 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
       return { words: newWords.length };
     },
 
+    /** Cleans up clips stored before recordings were trimmed and denoised automatically. */
+    async cleanStoredAudio(): Promise<void> {
+      for (const clip of await getAllAudio()) {
+        if (clip.cleaned) continue;
+        const cleaned = await cleanRecording(new Blob([clip.data], { type: clip.type }));
+        await putAudio(clip.id, cleaned, { type: clip.type, data: clip.data });
+        forgetAudioUrl(clip.id);
+      }
+    },
+
     async resetAll(): Promise<void> {
       for (const word of getState().words) if (word.audioId) forgetAudioUrl(word.audioId);
       await clearAudio();
@@ -308,6 +324,11 @@ interface Store {
   course: Course;
   sourceLang: Language;
   targetLang: Language;
+  /** Interface text in the chosen app language. */
+  t: Dict;
+  /** The course's languages named in the app language, in mid-sentence form. */
+  sourceName: string;
+  targetName: string;
   /** Words of the active course. */
   words: Word[];
   today: string;
@@ -369,15 +390,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     actions.refreshDay();
   }, [today, actions]);
 
+  useEffect(() => {
+    actions.cleanStoredAudio().catch((e: unknown) => console.error("Could not clean stored audio", e));
+  }, [actions]);
+
   const store = useMemo<Store | null>(() => {
     if (!state) return null;
     const course = state.courses.find((c) => c.id === state.activeCourseId) ?? state.courses[0];
+    const sourceLang = findLanguage(state.customLanguages, course.sourceLang);
+    const targetLang = findLanguage(state.customLanguages, course.targetLang);
+    const t = DICTS[state.settings.uiLanguage] ?? DICTS[DEFAULT_UI_LANGUAGE];
     return {
       state,
       actions,
       course,
-      sourceLang: findLanguage(state.customLanguages, course.sourceLang),
-      targetLang: findLanguage(state.customLanguages, course.targetLang),
+      sourceLang,
+      targetLang,
+      t,
+      sourceName: languageName(t, sourceLang),
+      targetName: languageName(t, targetLang),
       words: state.words.filter((w) => w.courseId === course.id),
       today,
       streak: currentStreak(state.progress, today),
@@ -385,14 +416,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [state, actions, today]);
 
+  const uiLanguage = state?.settings.uiLanguage;
+  useEffect(() => {
+    if (uiLanguage) document.documentElement.lang = uiLanguage;
+  }, [uiLanguage]);
+
   if (error) {
+    const t = DICTS[DEFAULT_UI_LANGUAGE];
     return (
       <div className="splash">
-        <h1>Langy can't open its storage</h1>
-        <p>
-          Your words are kept in this browser's local database, which is unavailable right now ({error}). Private
-          browsing windows often block it.
-        </p>
+        <h1>{t.storage.title}</h1>
+        <p>{t.storage.body(error)}</p>
       </div>
     );
   }

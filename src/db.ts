@@ -15,6 +15,10 @@ export interface StoredAudio {
   id: string;
   type: string;
   data: ArrayBuffer;
+  /** Set once the clip has been through cleanRecording (trimmed, denoised, levelled). */
+  cleaned?: boolean;
+  /** The clip as first stored, kept when an older recording was cleaned up later. */
+  original?: { type: string; data: ArrayBuffer };
 }
 
 let dbPromise: Promise<IDBDatabase> | undefined;
@@ -56,8 +60,10 @@ export async function saveState(state: AppState): Promise<void> {
   await run(STATE_STORE, "readwrite", (s) => s.put(state, STATE_KEY));
 }
 
-export async function putAudio(id: string, blob: Blob): Promise<void> {
-  const record: StoredAudio = { id, type: blob.type, data: await blob.arrayBuffer() };
+/** Stores a cleaned clip. `original` keeps the untouched bytes of a clip that was cleaned after the fact. */
+export async function putAudio(id: string, blob: Blob, original?: StoredAudio["original"]): Promise<void> {
+  const record: StoredAudio = { id, type: blob.type, data: await blob.arrayBuffer(), cleaned: true };
+  if (original) record.original = original;
   await run(AUDIO_STORE, "readwrite", (s) => s.put(record));
 }
 

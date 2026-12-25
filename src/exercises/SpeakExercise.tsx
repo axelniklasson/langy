@@ -7,7 +7,7 @@ import type { ExerciseProps } from "./shared";
 
 /** Say the word out loud, then compare your own recording with the sample. */
 export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
-  const { targetLang } = useStore();
+  const { targetName, t } = useStore();
   const { word } = item;
   const recorder = useRecorder();
   const [mine, setMine] = useState<Blob | null>(null);
@@ -30,7 +30,7 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
 
   return (
     <div className="exercise">
-      <p className="instruction">Say this in {targetLang.name}</p>
+      <p className="instruction">{t.exercise.speakIn(targetName)}</p>
       <div className="prompt">
         <span className="prompt-text">{word.source}</span>
       </div>
@@ -41,20 +41,16 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
             className={`record-button${recording ? " is-recording" : ""}`}
             onClick={() => void toggle()}
             disabled={micBlocked}
-            aria-label={recording ? "Stop recording" : "Start recording"}
+            aria-label={recording ? t.exercise.stopRecording : t.exercise.startRecording}
           >
-            <Icon name={recording ? "stop" : "mic"} size={40} />
+            <Icon name={recording ? "stop" : "mic"} size={36} />
           </button>
           <p className="muted">
-            {recording
-              ? "Recording. Tap to stop."
-              : micBlocked
-                ? "The microphone is not available. Say it out loud, then reveal the answer."
-                : "Tap the microphone and say the word."}
+            {recording ? t.exercise.recordingNow : micBlocked ? t.exercise.micUnavailable : t.exercise.tapMic}
           </p>
           {!recording && (
             <button className="button button-ghost" onClick={() => setRevealed(true)}>
-              Show the answer without recording
+              {t.exercise.showAnswer}
             </button>
           )}
         </div>
@@ -68,21 +64,21 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
             <div className="speak-compare">
               {mine && (
                 <button className="button button-secondary" onClick={() => void playBlob(mine)}>
-                  <Icon name="play" /> Your recording
+                  <Icon name="play" size={18} /> {t.exercise.yourRecording}
                 </button>
               )}
               <span className="speak-sample">
-                <AudioButton word={word} autoPlay={!mine} /> Sample
+                <AudioButton word={word} autoPlay={!mine} /> {t.exercise.sample}
               </span>
             </div>
           </div>
-          <p className="instruction">How did it sound?</p>
+          <p className="instruction">{t.exercise.howDidItSound}</p>
           <div className="grade-buttons">
             <button className="button button-miss" onClick={() => onAnswer("wrong", { skipFeedback: true })}>
-              Needs work
+              {t.exercise.needsWork}
             </button>
             <button className="button button-hit" onClick={() => onAnswer("correct", { skipFeedback: true })}>
-              Sounded right
+              {t.exercise.soundedRight}
             </button>
           </div>
         </>

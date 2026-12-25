@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./components/Icon";
+import { DICTS, capitalize, languageName, type UiLanguage } from "./i18n";
 import { findLanguage } from "./languages";
 import { useStore } from "./store";
 import type { ExerciseMode } from "./types";
@@ -11,11 +12,11 @@ import { Settings } from "./views/Settings";
 
 type View = "home" | "glossary" | "practice" | "settings";
 
-const NAV: { view: View; label: string; icon: IconName }[] = [
-  { view: "home", label: "Learn", icon: "home" },
-  { view: "glossary", label: "Glossary", icon: "book" },
-  { view: "practice", label: "Practice", icon: "dumbbell" },
-  { view: "settings", label: "Settings", icon: "sliders" },
+const NAV: { view: View; icon: IconName }[] = [
+  { view: "home", icon: "home" },
+  { view: "glossary", icon: "book" },
+  { view: "practice", icon: "dumbbell" },
+  { view: "settings", icon: "sliders" },
 ];
 
 function viewFromHash(): View {
@@ -38,12 +39,12 @@ function useHashView(): [View, (view: View) => void] {
 }
 
 function CourseSwitcher({ onManage }: { onManage: () => void }) {
-  const { state, course, actions } = useStore();
+  const { state, course, actions, t } = useStore();
   return (
     <select
       className="course-switcher"
       value={course.id}
-      aria-label="Course"
+      aria-label={t.topbar.course}
       onChange={(e) => (e.target.value === "manage" ? onManage() : actions.setActiveCourse(e.target.value))}
     >
       {state.courses.map((c) => {
@@ -51,17 +52,34 @@ function CourseSwitcher({ onManage }: { onManage: () => void }) {
         const to = findLanguage(state.customLanguages, c.targetLang);
         return (
           <option key={c.id} value={c.id}>
-            {from.emoji} → {to.emoji} {to.name}
+            {from.emoji} → {to.emoji} {capitalize(languageName(t, to))}
           </option>
         );
       })}
-      <option value="manage">Add or manage courses…</option>
+      <option value="manage">{t.topbar.manageCourses}</option>
     </select>
   );
 }
 
+/** Flips the interface between Swedish and English. Shows the language it switches to. */
+function LanguageToggle() {
+  const { t, actions } = useStore();
+  const other: UiLanguage = t.code === "sv" ? "en" : "sv";
+  const label = t.topbar.switchTo(DICTS[other].selfName);
+  return (
+    <button
+      className="lang-toggle"
+      onClick={() => actions.updateSettings({ uiLanguage: other })}
+      aria-label={label}
+      title={label}
+    >
+      {DICTS[other].short}
+    </button>
+  );
+}
+
 export function App() {
-  const { streak, xpToday, state } = useStore();
+  const { streak, xpToday, state, t } = useStore();
   const [view, navigate] = useHashView();
   const [session, setSession] = useState<ExerciseMode | null>(null);
 
@@ -73,9 +91,12 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <button className="logo" onClick={() => navigate("home")}>
-            <span className="logo-mark">🌴</span> Langy
+            <span className="logo-mark" aria-hidden="true">
+              文
+            </span>
+            Langy
           </button>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav" aria-label={t.nav.label}>
             {NAV.map((item) => (
               <button
                 key={item.view}
@@ -83,17 +104,18 @@ export function App() {
                 aria-current={view === item.view ? "page" : undefined}
                 onClick={() => navigate(item.view)}
               >
-                <Icon name={item.icon} size={22} />
-                <span>{item.label}</span>
+                <Icon name={item.icon} size={18} />
+                <span>{t.nav[item.view]}</span>
               </button>
             ))}
           </nav>
           <div className="topbar-status">
             <CourseSwitcher onManage={() => navigate("settings")} />
-            <span className={`chip chip-streak${streak > 0 ? " is-lit" : ""}`} title={`${streak} day streak`}>
+            <LanguageToggle />
+            <span className={`chip chip-streak${streak > 0 ? " is-lit" : ""}`} title={t.topbar.streak(streak)}>
               <Icon name="flame" size={18} /> {streak}
             </span>
-            <span className={`chip chip-xp${goalMet ? " is-lit" : ""}`} title="XP earned today">
+            <span className={`chip chip-xp${goalMet ? " is-lit" : ""}`} title={t.topbar.xpToday}>
               <Icon name="bolt" size={18} /> {xpToday}
             </span>
           </div>

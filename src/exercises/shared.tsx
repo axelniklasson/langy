@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "../components/Icon";
 import type { SessionItem } from "../session";
+import { useStore } from "../store";
 import type { Verdict, Word } from "../types";
 
 export interface AnswerDetail {
@@ -33,9 +34,11 @@ interface SessionBarProps {
 }
 
 export function SessionBar({ progress, onQuit, children }: SessionBarProps) {
+  const { t } = useStore();
+  const fraction = Math.max(0, Math.min(1, progress));
   return (
     <header className="session-bar">
-      <button className="icon-button" onClick={onQuit} aria-label="End session">
+      <button className="icon-button" onClick={onQuit} aria-label={t.session.end}>
         <Icon name="close" />
       </button>
       <div
@@ -43,9 +46,9 @@ export function SessionBar({ progress, onQuit, children }: SessionBarProps) {
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(progress * 100)}
+        aria-valuenow={Math.round(fraction * 100)}
       >
-        <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} />
+        <div className="progress-fill" style={{ transform: `scaleX(${fraction})` }} />
       </div>
       {children}
     </header>

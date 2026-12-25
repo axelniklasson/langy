@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canPlay, playEffect, playWord } from "../audio";
+import { capitalize } from "../i18n";
 import { XP_PER_ANSWER, XP_SESSION_BONUS } from "../session";
 import { shuffle } from "../srs";
 import { useStore } from "../store";
@@ -22,7 +23,7 @@ interface MatchGameProps {
 }
 
 export function MatchGame({ words, onFinish, onQuit }: MatchGameProps) {
-  const { actions, sourceLang, targetLang, state } = useStore();
+  const { actions, targetLang, sourceName, targetName, state, t } = useStore();
   const { ttsFallback, soundEffects } = state.settings;
   const rounds = useMemo(() => toRounds(words), [words]);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -103,16 +104,16 @@ export function MatchGame({ words, onFinish, onQuit }: MatchGameProps) {
       <SessionBar progress={totalMatched.current / words.length} onQuit={onQuit} />
       <div className="session-body">
         <div className="exercise">
-          <p className="instruction">Tap the matching pairs</p>
+          <p className="instruction">{t.exercise.matchPairs}</p>
           <div className="match-grid">
-            <div className="match-column" aria-label={sourceLang.name}>
+            <div className="match-column" aria-label={capitalize(sourceName)}>
               {columns.source.map((word) => (
                 <button key={word.id} className={tileClass("source", word.id)} onClick={() => pick("source", word)}>
                   {word.source}
                 </button>
               ))}
             </div>
-            <div className="match-column" aria-label={targetLang.name}>
+            <div className="match-column" aria-label={capitalize(targetName)}>
               {columns.target.map((word) => (
                 <button key={word.id} className={tileClass("target", word.id)} onClick={() => pick("target", word)}>
                   <span className="target-text">{word.target}</span>

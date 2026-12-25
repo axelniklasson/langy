@@ -7,12 +7,7 @@ const DAY_MS = 86_400_000;
 
 export type Mastery = "new" | "learning" | "familiar" | "mastered";
 
-export const MASTERY_LABEL: Record<Mastery, string> = {
-  new: "New",
-  learning: "Learning",
-  familiar: "Familiar",
-  mastered: "Mastered",
-};
+export const MASTERY_LEVELS: Mastery[] = ["new", "learning", "familiar", "mastered"];
 
 export function mastery(word: Word): Mastery {
   if (!word.lastReviewed) return "new";
