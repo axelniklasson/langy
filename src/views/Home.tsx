@@ -10,6 +10,7 @@ const HEATMAP_WEEKS = 14;
 interface HomeProps {
   onStart: (mode: ExerciseMode) => void;
   onNavigate: (view: "glossary" | "practice") => void;
+  onSeed: () => void;
 }
 
 function GoalRing({ value, goal, label }: { value: number; goal: number; label: string }) {
@@ -37,7 +38,7 @@ function GoalRing({ value, goal, label }: { value: number; goal: number; label: 
   );
 }
 
-export function Home({ onStart, onNavigate }: HomeProps) {
+export function Home({ onStart, onNavigate, onSeed }: HomeProps) {
   const { words, state, streak, xpToday, today, sourceName, targetName, t } = useStore();
   const { progress, settings } = state;
 
@@ -115,7 +116,10 @@ export function Home({ onStart, onNavigate }: HomeProps) {
             </div>
           ) : (
             <div className="hero-actions">
-              <button className="button button-primary button-large" onClick={() => onNavigate("glossary")}>
+              <button className="button button-primary button-large" onClick={onSeed}>
+                <Icon name="cards" size={18} /> {t.seed.emptyAction}
+              </button>
+              <button className="button button-secondary button-large" onClick={() => onNavigate("glossary")}>
                 <Icon name="plus" size={18} /> {t.home.addWords}
               </button>
             </div>

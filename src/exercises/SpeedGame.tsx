@@ -31,7 +31,7 @@ interface SpeedGameProps {
 /** A minute of rapid true-or-false: does the shown meaning belong to the word? */
 export function SpeedGame({ pool, onFinish, onQuit }: SpeedGameProps) {
   const { actions, state, t } = useStore();
-  const { soundEffects } = state.settings;
+  const soundEffects = state.settings.soundEffects && !state.settings.silentMode;
   const [card, setCard] = useState(() => nextCard(pool));
   const [remainingMs, setRemainingMs] = useState(DURATION_MS);
   const [score, setScore] = useState({ correct: 0, total: 0, combo: 0 });

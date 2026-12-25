@@ -24,7 +24,8 @@ interface MatchGameProps {
 
 export function MatchGame({ words, onFinish, onQuit }: MatchGameProps) {
   const { actions, targetLang, sourceName, targetName, state, t } = useStore();
-  const { ttsFallback, soundEffects } = state.settings;
+  const { ttsFallback, silentMode } = state.settings;
+  const soundEffects = state.settings.soundEffects && !silentMode;
   const rounds = useMemo(() => toRounds(words), [words]);
   const [roundIndex, setRoundIndex] = useState(0);
   const round = rounds[roundIndex];
@@ -68,7 +69,9 @@ export function MatchGame({ words, onFinish, onQuit }: MatchGameProps) {
 
   const pick = (side: "source" | "target", word: Word) => {
     if (mismatch || matched.has(word.id)) return;
-    if (side === "target" && canPlay(word, targetLang, ttsFallback)) void playWord(word, targetLang, ttsFallback);
+    if (side === "target" && !silentMode && canPlay(word, targetLang, ttsFallback)) {
+      void playWord(word, targetLang, ttsFallback);
+    }
     const sourceId = side === "source" ? word.id : pickedSource;
     const targetId = side === "target" ? word.id : pickedTarget;
     setPickedSource(sourceId);

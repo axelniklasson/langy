@@ -20,7 +20,7 @@ const SORTS: Record<SortKey, { label: (t: Dict) => string; compare: (a: Word, b:
   weakest: { label: (t) => t.glossary.sortWeakest, compare: (a, b) => a.box - b.box || b.wrong - a.wrong },
 };
 
-export function Glossary() {
+export function Glossary({ onSeed }: { onSeed: () => void }) {
   const { words, sourceLang, targetLang, sourceName, targetName, state, actions, t } = useStore();
   useVoicesVersion();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -56,6 +56,9 @@ export function Glossary() {
           </p>
         </div>
         <div className="view-actions">
+          <button className="button button-secondary" onClick={onSeed}>
+            <Icon name="cards" size={18} /> {t.seed.title}
+          </button>
           <button className="button button-secondary" onClick={() => setDialog({ kind: "bulk" })}>
             {t.glossary.addMany}
           </button>
@@ -70,9 +73,14 @@ export function Glossary() {
           <div className="empty-emoji">{targetLang.emoji}</div>
           <h2>{t.glossary.emptyTitle(targetName)}</h2>
           <p className="muted">{t.glossary.emptyBody(sourceName)}</p>
-          <button className="button button-primary" onClick={() => setDialog({ kind: "add" })}>
-            <Icon name="plus" size={18} /> {t.glossary.addFirst}
-          </button>
+          <div className="empty-actions">
+            <button className="button button-primary" onClick={onSeed}>
+              <Icon name="cards" size={18} /> {t.seed.emptyAction}
+            </button>
+            <button className="button button-secondary" onClick={() => setDialog({ kind: "add" })}>
+              <Icon name="plus" size={18} /> {t.glossary.addFirst}
+            </button>
+          </div>
         </div>
       ) : (
         <>

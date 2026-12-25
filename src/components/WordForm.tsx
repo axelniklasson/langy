@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { playAudioId, playBlob, stopPlayback, useRecorder } from "../audio";
 import { cleanRecording } from "../cleanAudio";
 import { capitalize } from "../i18n";
 import { useStore, type AudioChange } from "../store";
 import type { Word } from "../types";
+import { capitalized, formatElapsed } from "./capitalized";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 
@@ -11,22 +12,6 @@ interface WordFormProps {
   /** The word being edited, or undefined to add a new one. */
   word?: Word;
   onClose: () => void;
-}
-
-function formatElapsed(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** Words start with a capital letter; the caret stays put when that rewrites what was typed. */
-function capitalized(set: (value: string) => void) {
-  return (e: ChangeEvent<HTMLInputElement>) => {
-    const input = e.target;
-    const value = capitalize(input.value);
-    const caret = input.selectionStart;
-    set(value);
-    if (value !== input.value) requestAnimationFrame(() => input.setSelectionRange(caret, caret));
-  };
 }
 
 export function WordForm({ word, onClose }: WordFormProps) {

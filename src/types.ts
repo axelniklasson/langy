@@ -19,6 +19,8 @@ export interface Course {
   sourceLang: string;
   targetLang: string;
   createdAt: number;
+  /** Starter-list entries the learner chose to skip in the seeder. */
+  seedSkipped?: string[];
 }
 
 export interface Word {
@@ -34,6 +36,8 @@ export interface Word {
   tags: string[];
   /** Key into the audio store when a recording exists. */
   audioId?: string;
+  /** Id of the starter-list entry this word was added from, if any. */
+  seedId?: string;
   createdAt: number;
 
   /** Leitner box, 0 (new) to MAX_BOX (mastered). */
@@ -64,6 +68,8 @@ export interface Settings {
   /** Use the browser's text-to-speech when a word has no recording. */
   ttsFallback: boolean;
   soundEffects: boolean;
+  /** Nothing plays by itself: no automatic playback of words and no sound effects. */
+  silentMode: boolean;
   /** Language of the interface itself, independent of the languages being studied. */
   uiLanguage: UiLanguage;
 }

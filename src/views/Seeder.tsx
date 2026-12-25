@@ -1,0 +1,265 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { alternatives, normalize } from "../answers";
+import { playBlob, stopPlayback, useRecorder } from "../audio";
+import { capitalized, formatElapsed } from "../components/capitalized";
+import { Icon } from "../components/Icon";
+import { SessionBar } from "../exercises/shared";
+import { capitalize } from "../i18n";
+import { STARTER_CATEGORIES, STARTER_WORDS, starterText, type StarterWord } from "../starterWords";
+import { useStore } from "../store";
+import type { Word } from "../types";
+
+const NO_SKIPS: string[] = [];
+
+/**
+ * Starter-list entries the glossary already covers: words added from the list,
+ * and words added by hand whose meaning matches an entry.
+ */
+function coveredEntries(words: Word[], sourceCode: string): Set<string> {
+  const covered = new Set<string>();
+  const meanings = new Set<string>();
+  for (const word of words) {
+    if (word.seedId) covered.add(word.seedId);
+    else for (const meaning of alternatives(word.source)) meanings.add(meaning);
+  }
+  for (const entry of STARTER_WORDS) {
+    const text = starterText(entry, sourceCode);
+    if (text && meanings.has(normalize(text))) covered.add(entry.id);
+  }
+  return covered;
+}
+
+interface Draft {
+  entryId: string;
+  source: string;
+  target: string;
+  romanization: string;
+  audio: Blob | null;
+}
+
+/**
+ * Fills a course quickly: one starter word at a time, with the meaning given.
+ * The learner types the word, records it and moves on.
+ */
+export function Seeder({ onExit }: { onExit: () => void }) {
+  const { words, course, sourceLang, targetLang, sourceName, targetName, actions, t } = useStore();
+  const recorder = useRecorder();
+  const [category, setCategory] = useState("all");
+  const [saving, setSaving] = useState(false);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const targetInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => stopPlayback, []);
+
+  const skipped = course.seedSkipped ?? NO_SKIPS;
+  const covered = useMemo(() => coveredEntries(words, sourceLang.code), [words, sourceLang.code]);
+  const open = useMemo(() => STARTER_WORDS.filter((entry) => !covered.has(entry.id)), [covered]);
+
+  const inCategory = (entry: StarterWord) => category === "all" || entry.category === category;
+  const total = STARTER_WORDS.filter(inCategory).length;
+  const openHere = open.filter(inCategory);
+  const queue = openHere.filter((entry) => !skipped.includes(entry.id));
+  const entry = queue[0];
+
+  const blankDraft = (next: StarterWord): Draft => ({
+    entryId: next.id,
+    source: capitalize(starterText(next, sourceLang.code) ?? next.en),
+    target: capitalize(starterText(next, targetLang.code) ?? ""),
+    romanization: "",
+    audio: null,
+  });
+  const [draft, setDraft] = useState<Draft | null>(() => (entry ? blankDraft(entry) : null));
+  // The fields stay mounted between words (so a phone keeps its keyboard open); only their contents reset.
+  if (entry && draft?.entryId !== entry.id) setDraft(blankDraft(entry));
+
+  const recording = recorder.status === "recording";
+  const canSave = !!draft && draft.source.trim() !== "" && draft.target.trim() !== "" && !saving && !recording;
+  const edit = (patch: Partial<Draft>) => setDraft((current) => current && { ...current, ...patch });
+
+  const toggleRecording = async () => {
+    if (recording) {
+      const blob = await recorder.stop();
+      if (blob) edit({ audio: blob });
+    } else {
+      await recorder.start();
+    }
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!entry || !draft || !canSave) return;
+    const categoryNames = STARTER_CATEGORIES.find((c) => c.key === entry.category);
+    setSaving(true);
+    await actions.saveWord(
+      undefined,
+      {
+        source: draft.source.trim(),
+        target: draft.target.trim(),
+        romanization: draft.romanization.trim(),
+        notes: "",
+        tags: categoryNames ? [sourceLang.code === "sv" ? categoryNames.sv : categoryNames.en] : [],
+        seedId: entry.id,
+      },
+      draft.audio ? { kind: "set", blob: draft.audio } : { kind: "keep" },
+    );
+    setSaving(false);
+    setLastAdded(draft.target.trim());
+    targetInput.current?.focus();
+  };
+
+  const skip = () => {
+    if (!entry) return;
+    actions.setSeedSkipped([...skipped, entry.id]);
+    targetInput.current?.focus();
+  };
+
+  const skippedHere = openHere.length - queue.length;
+  const reviewSkipped = () => {
+    const here = new Set(openHere.map((e) => e.id));
+    actions.setSeedSkipped(skipped.filter((id) => !here.has(id)));
+  };
+
+  return (
+    <div className="session">
+      <SessionBar progress={total ? (total - openHere.length) / total : 1} onQuit={onExit}>
+        <span className="chip">{t.seed.count(total - openHere.length, total)}</span>
+      </SessionBar>
+
+      <div className="session-body seeder-body">
+        <select
+          className="seeder-category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label={t.seed.category}
+        >
+          <option value="all">{t.seed.categoryOption(t.seed.allCategories, open.length)}</option>
+          {STARTER_CATEGORIES.map((c) => (
+            <option key={c.key} value={c.key}>
+              {t.seed.categoryOption(c[t.code], open.filter((e) => e.category === c.key).length)}
+            </option>
+          ))}
+        </select>
+
+        {entry && draft ? (
+          <form className="exercise" onSubmit={(e) => void save(e)}>
+            <p className="instruction">{t.seed.instruction(targetName)}</p>
+
+            <label className="field">
+              <span className="field-label">
+                {sourceLang.emoji} {capitalize(sourceName)}
+              </span>
+              <input
+                className="seeder-meaning"
+                value={draft.source}
+                onChange={capitalized((source) => edit({ source }))}
+                autoComplete="off"
+                autoCapitalize="sentences"
+                spellCheck={false}
+              />
+              {sourceLang.code !== "en" && <span className="field-hint">{t.seed.english(entry.en)}</span>}
+            </label>
+
+            <label className="field">
+              <span className="field-label">
+                {targetLang.emoji} {capitalize(targetName)}
+              </span>
+              <input
+                ref={targetInput}
+                className="answer-input input-target"
+                value={draft.target}
+                onChange={capitalized((target) => edit({ target }))}
+                placeholder={t.wordForm.wordIn(targetName)}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="sentences"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </label>
+
+            <label className="field">
+              <span className="field-label">
+                {t.wordForm.pronunciation} <span className="optional">{t.common.optional}</span>
+              </span>
+              <input
+                value={draft.romanization}
+                onChange={(e) => edit({ romanization: e.target.value })}
+                placeholder={targetLang.romanization ?? t.wordForm.pronunciationPlaceholder}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+            </label>
+
+            <div className="recorder">
+              <button
+                type="button"
+                className={`button ${recording ? "button-danger" : draft.audio ? "button-secondary" : "button-record"}`}
+                onClick={() => void toggleRecording()}
+                disabled={recorder.status === "unsupported"}
+              >
+                <Icon name={recording ? "stop" : "mic"} size={18} />
+                {recording
+                  ? t.seed.stop(formatElapsed(recorder.elapsedMs))
+                  : draft.audio
+                    ? t.seed.recordAgain
+                    : t.seed.record}
+              </button>
+              {draft.audio && !recording && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => draft.audio && void playBlob(draft.audio)}
+                >
+                  <Icon name="play" size={18} /> {t.seed.play}
+                </button>
+              )}
+            </div>
+            {recorder.status === "denied" && <span className="field-hint field-error">{t.wordForm.micDenied}</span>}
+            {recorder.status === "unsupported" && <span className="field-hint">{t.wordForm.micUnsupported}</span>}
+
+            <div className="exercise-actions">
+              <button type="button" className="button button-ghost" onClick={skip} disabled={recording || saving}>
+                {t.seed.skip}
+              </button>
+              <button type="submit" className="button button-primary" disabled={!canSave}>
+                {t.seed.saveNext}
+              </button>
+            </div>
+            <p className={`seeder-status${lastAdded ? " is-added" : ""}`} role="status">
+              {lastAdded ? (
+                <>
+                  <Icon name="check" size={16} /> {t.seed.added(lastAdded)}
+                </>
+              ) : (
+                t.seed.needWord(targetName)
+              )}
+            </p>
+          </form>
+        ) : (
+          <div className="summary seeder-done">
+            <div className="summary-emoji">🌱</div>
+            <h1>{category === "all" ? t.seed.doneTitle : t.seed.doneCategoryTitle}</h1>
+            <p className="muted">{t.seed.doneBody(STARTER_WORDS.length - open.length)}</p>
+            <div className="summary-actions">
+              {skippedHere > 0 && (
+                <button className="button button-secondary" onClick={reviewSkipped}>
+                  {t.seed.reviewSkipped(skippedHere)}
+                </button>
+              )}
+              {category !== "all" && (
+                <button className="button button-secondary" onClick={() => setCategory("all")}>
+                  {t.seed.showAll}
+                </button>
+              )}
+              <button className="button button-primary" onClick={onExit}>
+                {t.common.back}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

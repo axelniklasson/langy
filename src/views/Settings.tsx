@@ -239,6 +239,19 @@ function Preferences() {
 
       <label className="setting">
         <div>
+          <strong>{t.settings.silentMode}</strong>
+          <p className="muted">{t.settings.silentModeHelp}</p>
+        </div>
+        <input
+          type="checkbox"
+          className="switch"
+          checked={settings.silentMode}
+          onChange={(e) => actions.updateSettings({ silentMode: e.target.checked })}
+        />
+      </label>
+
+      <label className="setting">
+        <div>
           <strong>{t.settings.tts}</strong>
           <p className="muted">{t.settings.ttsHelp}</p>
         </div>
@@ -257,7 +270,8 @@ function Preferences() {
         <input
           type="checkbox"
           className="switch"
-          checked={settings.soundEffects}
+          checked={settings.soundEffects && !settings.silentMode}
+          disabled={settings.silentMode}
           onChange={(e) => actions.updateSettings({ soundEffects: e.target.checked })}
         />
       </label>

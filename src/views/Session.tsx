@@ -96,7 +96,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
         actions.addXp(XP_PER_ANSWER);
       }
     }
-    if (state.settings.soundEffects) playEffect(ok ? "correct" : "wrong");
+    if (state.settings.soundEffects && !state.settings.silentMode) playEffect(ok ? "correct" : "wrong");
 
     let length = queue.length;
     if (!ok && item.attempt < MAX_RETRIES) {
@@ -165,7 +165,8 @@ interface SummaryProps {
 
 function Summary({ mode, summary, elapsedMs, goalWasMet, onAgain, onExit }: SummaryProps) {
   const { state, streak, xpToday, t } = useStore();
-  const { dailyGoal, soundEffects } = state.settings;
+  const { dailyGoal } = state.settings;
+  const soundEffects = state.settings.soundEffects && !state.settings.silentMode;
   const goalMet = xpToday >= dailyGoal;
   const accuracy = summary.total ? Math.round((summary.correct / summary.total) * 100) : 0;
   const seconds = Math.round(elapsedMs / 1000);

@@ -7,6 +7,7 @@ import type { ExerciseMode } from "./types";
 import { Glossary } from "./views/Glossary";
 import { Home } from "./views/Home";
 import { Practice } from "./views/Practice";
+import { Seeder } from "./views/Seeder";
 import { Session } from "./views/Session";
 import { Settings } from "./views/Settings";
 
@@ -83,7 +84,10 @@ export function App() {
   const [view, navigate] = useHashView();
   const [session, setSession] = useState<ExerciseMode | null>(null);
 
+  const [seeding, setSeeding] = useState(false);
+
   if (session) return <Session mode={session} onExit={() => setSession(null)} />;
+  if (seeding) return <Seeder onExit={() => setSeeding(false)} />;
 
   const goalMet = xpToday >= state.settings.dailyGoal;
   return (
@@ -123,8 +127,8 @@ export function App() {
       </header>
 
       <main className="main">
-        {view === "home" && <Home onStart={setSession} onNavigate={navigate} />}
-        {view === "glossary" && <Glossary />}
+        {view === "home" && <Home onStart={setSession} onNavigate={navigate} onSeed={() => setSeeding(true)} />}
+        {view === "glossary" && <Glossary onSeed={() => setSeeding(true)} />}
         {view === "practice" && <Practice onStart={setSession} />}
         {view === "settings" && <Settings />}
       </main>

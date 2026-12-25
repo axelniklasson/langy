@@ -17,6 +17,7 @@ export interface WordInput {
   romanization: string;
   notes: string;
   tags: string[];
+  seedId?: string;
 }
 
 export type AudioChange = { kind: "keep" } | { kind: "remove" } | { kind: "set"; blob: Blob };
@@ -60,6 +61,7 @@ function defaultState(): AppState {
       sessionLength: 10,
       ttsFallback: true,
       soundEffects: true,
+      silentMode: false,
       uiLanguage: DEFAULT_UI_LANGUAGE,
     },
   };
@@ -202,6 +204,14 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
 
     setActiveCourse(id: string): void {
       setState((state) => ({ ...state, activeCourseId: id }));
+    },
+
+    /** Replaces the active course's list of skipped starter-list entries. */
+    setSeedSkipped(ids: string[]): void {
+      setState((state) => ({
+        ...state,
+        courses: state.courses.map((c) => (c.id === state.activeCourseId ? { ...c, seedSkipped: ids } : c)),
+      }));
     },
 
     /** Opens the course for this language pair, creating it when it does not exist yet. */

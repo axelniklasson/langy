@@ -37,7 +37,7 @@ export function AudioButton({ word, size = "medium", autoPlay = false, label, hi
 
   useEffect(() => {
     // Keyed on the word alone: replaying whenever `play` changes identity would stutter.
-    if (autoPlay && playable) void play();
+    if (autoPlay && playable && !state.settings.silentMode) void play();
   }, [word.id, autoPlay]);
 
   if (hideIfSilent && !playable) return null;

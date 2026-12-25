@@ -1,9 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { playBlob, useRecorder } from "../audio";
+import { decodeMono } from "../cleanAudio";
 import { AudioButton } from "../components/AudioButton";
 import { Icon } from "../components/Icon";
+import { PronunciationGauge } from "../components/PronunciationGauge";
+import { getAudio } from "../db";
+import { compare, type Comparison } from "../pronunciation";
 import { useStore } from "../store";
 import type { ExerciseProps } from "./shared";
+
+/** Measures the learner's take against the word's stored recording. Null when it cannot be judged. */
+async function compareWithSample(audioId: string, attempt: Blob): Promise<Comparison | null> {
+  const sample = await getAudio(audioId);
+  if (!sample) return null;
+  const [reference, mine] = await Promise.all([decodeMono(sample), decodeMono(attempt)]);
+  return compare(reference, mine) ?? null;
+}
 
 /** Say the word out loud, then compare your own recording with the sample. */
 export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
@@ -12,6 +24,23 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
   const recorder = useRecorder();
   const [mine, setMine] = useState<Blob | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [comparison, setComparison] = useState<Comparison | "working" | null>(null);
+
+  useEffect(() => {
+    if (!mine || !word.audioId) {
+      setComparison(null);
+      return;
+    }
+    let current = true;
+    setComparison("working");
+    compareWithSample(word.audioId, mine).then(
+      (result) => current && setComparison(result),
+      () => current && setComparison(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [mine, word.audioId]);
 
   const toggle = async () => {
     if (recorder.status === "recording") {
@@ -23,6 +52,11 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
     } else {
       await recorder.start();
     }
+  };
+
+  const tryAgain = () => {
+    setMine(null);
+    setRevealed(false);
   };
 
   const recording = recorder.status === "recording";
@@ -72,6 +106,10 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
               </span>
             </div>
           </div>
+
+          {comparison === "working" && <p className="muted">{t.exercise.comparing}</p>}
+          {comparison && comparison !== "working" && <PronunciationGauge result={comparison} />}
+
           <p className="instruction">{t.exercise.howDidItSound}</p>
           <div className="grade-buttons">
             <button className="button button-miss" onClick={() => onAnswer("wrong", { skipFeedback: true })}>
@@ -81,6 +119,11 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
               {t.exercise.soundedRight}
             </button>
           </div>
+          {!micBlocked && (
+            <button className="button button-ghost speak-retry" onClick={tryAgain}>
+              <Icon name="mic" size={18} /> {t.exercise.tryAgain}
+            </button>
+          )}
         </>
       )}
     </div>

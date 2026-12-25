@@ -251,7 +251,8 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Blob {
 }
 
 /** Decodes any audio the browser can play into mono samples, with low rumble filtered out. */
-async function decodeMono(blob: Blob): Promise<Float32Array> {
+/** Decodes any audio the browser can read into mono samples at SAMPLE_RATE. */
+export async function decodeMono(blob: Blob): Promise<Float32Array> {
   // Decoding through a context at the target rate also resamples.
   const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());

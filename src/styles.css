@@ -1101,6 +1101,13 @@ textarea::placeholder {
   border-radius: 18px;
 }
 
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 .empty-emoji {
   font-size: 2.75rem;
   line-height: 1;
@@ -1531,6 +1538,187 @@ label.setting > div:first-child {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ----------------------------------------------------------------- gauge */
+
+.gauge {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  --gauge: var(--bad);
+}
+
+.gauge-close {
+  --gauge: var(--sun);
+}
+
+.gauge-veryClose {
+  --gauge: var(--good);
+}
+
+.gauge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gauge-head strong {
+  color: var(--gauge);
+  font-size: 1.0625rem;
+}
+
+.gauge-meter {
+  display: flex;
+  gap: 4px;
+}
+
+.gauge-meter span {
+  width: 26px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.gauge-meter span.is-on {
+  background: var(--gauge);
+}
+
+.gauge-bar {
+  display: grid;
+  grid-template-columns: 56px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.gauge-bar .progress {
+  height: 6px;
+}
+
+.gauge-bar .progress-fill {
+  background: var(--ink-3);
+}
+
+.gauge-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tone-chart {
+  margin: 2px 0 0;
+}
+
+.tone-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.tone-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tone-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.tone-swatch.tone-reference {
+  background: var(--primary);
+}
+
+.tone-swatch.tone-attempt {
+  margin-left: 8px;
+  background: var(--flame);
+}
+
+.tone-chart svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.tone-chart path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.tone-chart path.tone-reference {
+  stroke: var(--primary);
+}
+
+.tone-chart path.tone-attempt {
+  stroke: var(--flame);
+}
+
+.gauge-note {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+.speak-retry {
+  justify-self: center;
+}
+
+/* ---------------------------------------------------------------- seeder */
+
+.seeder-body {
+  padding-top: 8px;
+}
+
+.seeder-category {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+}
+
+.seeder-meaning {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.button-record {
+  background: var(--flame);
+  color: #fff;
+}
+
+.seeder-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.5em;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.seeder-status.is-added {
+  color: var(--good);
+  font-weight: 550;
+}
+
+.seeder-done {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 /* --------------------------------------------------------------- session */
@@ -2318,10 +2506,15 @@ label.setting > div:first-child {
 
   .view-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .view-actions .button {
-    flex: 1;
+    flex: 1 1 auto;
+  }
+
+  .view-actions .button-primary {
+    flex-basis: 100%;
   }
 
   .glossary-head {
