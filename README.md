@@ -1,1 +1,29 @@
-# langy
+# Langy
+
+Learn a language that the big apps don't cover. Build your own glossary with recordings, then
+practise it with lessons, quizzes and a daily streak.
+
+It works for any pair of languages. Swedish, English, German, Dutch, Spanish, Mandarin, Cantonese
+and Hainanese are built in, more can be added in Settings, and the default course is Swedish →
+Hainanese.
+
+## Features
+
+- **Glossary**: each word has its meaning, an optional pronunciation and an audio sample you
+  record or upload. Search, tags, bulk add.
+- **Exercises**: daily lesson, typing, listening, multiple choice, matching pairs, flashcards,
+  speaking (record yourself and compare) and a 60-second speed round.
+- **Spaced repetition**: words move through review boxes, and lessons start with what is due.
+- **Streak**: daily XP goal, streak count, streak freezes and an activity calendar.
+- **Local-first**: everything is stored in the browser (IndexedDB). Export a backup file to move
+  or share your data.
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+`npm test` runs the unit tests and `npm run build` creates a static site in `dist/`. Pushing to
+`main` deploys it to GitHub Pages.
