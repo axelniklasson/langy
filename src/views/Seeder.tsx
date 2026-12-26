@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { alternatives, normalize } from "../answers";
+import { normalize } from "../answers";
 import { playBlob, stopPlayback, useRecorder } from "../audio";
 import { capitalized, formatElapsed } from "../components/capitalized";
 import { Icon } from "../components/Icon";
+import { MeaningsField } from "../components/MeaningsField";
 import { SessionBar } from "../exercises/shared";
 import { capitalize } from "../i18n";
+import { cleanMeanings, meaningKeys } from "../meanings";
 import { HINT_SOURCE_URL, STARTER_HINTS } from "../starterHints";
 import { STARTER_CATEGORIES, STARTER_WORDS, starterText, type StarterWord } from "../starterWords";
 import { useStore } from "../store";
@@ -20,14 +22,14 @@ const HINT_DIALECTS = [
 
 /**
  * Starter-list entries the glossary already covers: words added from the list,
- * and words added by hand whose meaning matches an entry.
+ * and any word with a meaning that matches an entry.
  */
 function coveredEntries(words: Word[], sourceCode: string): Set<string> {
   const covered = new Set<string>();
   const meanings = new Set<string>();
   for (const word of words) {
     if (word.seedId) covered.add(word.seedId);
-    else for (const meaning of alternatives(word.source)) meanings.add(meaning);
+    for (const meaning of meaningKeys(word)) meanings.add(meaning);
   }
   for (const entry of STARTER_WORDS) {
     const text = starterText(entry, sourceCode);
@@ -38,7 +40,7 @@ function coveredEntries(words: Word[], sourceCode: string): Set<string> {
 
 interface Draft {
   entryId: string;
-  source: string;
+  meanings: string[];
   target: string;
   romanization: string;
   audio: Blob | null;
@@ -70,7 +72,7 @@ export function Seeder({ onExit }: { onExit: () => void }) {
 
   const blankDraft = (next: StarterWord): Draft => ({
     entryId: next.id,
-    source: capitalize(starterText(next, sourceLang.code) ?? next.en),
+    meanings: [capitalize(starterText(next, sourceLang.code) ?? next.en)],
     target: capitalize(starterText(next, targetLang.code) ?? ""),
     romanization: "",
     audio: null,
@@ -83,7 +85,7 @@ export function Seeder({ onExit }: { onExit: () => void }) {
   const hints = entry && targetLang.code === "hnm" ? STARTER_HINTS[entry.id] : undefined;
 
   const recording = recorder.status === "recording";
-  const canSave = !!draft && draft.source.trim() !== "" && draft.target.trim() !== "" && !saving && !recording;
+  const canSave = !!draft && cleanMeanings(draft.meanings).length > 0 && draft.target.trim() !== "" && !saving && !recording;
   const edit = (patch: Partial<Draft>) => setDraft((current) => current && { ...current, ...patch });
 
   const toggleRecording = async () => {
@@ -103,7 +105,7 @@ export function Seeder({ onExit }: { onExit: () => void }) {
     await actions.saveWord(
       undefined,
       {
-        source: draft.source.trim(),
+        meanings: cleanMeanings(draft.meanings),
         target: draft.target.trim(),
         romanization: draft.romanization.trim(),
         notes: "",
@@ -154,20 +156,12 @@ export function Seeder({ onExit }: { onExit: () => void }) {
           <form className="exercise" onSubmit={(e) => void save(e)}>
             <p className="instruction">{t.seed.instruction(targetName)}</p>
 
-            <label className="field">
-              <span className="field-label">
-                {sourceLang.emoji} {capitalize(sourceName)}
-              </span>
-              <input
-                className="seeder-meaning"
-                value={draft.source}
-                onChange={capitalized((source) => edit({ source }))}
-                autoComplete="off"
-                autoCapitalize="sentences"
-                spellCheck={false}
-              />
-              {sourceLang.code !== "en" && <span className="field-hint">{t.seed.english(entry.en)}</span>}
-            </label>
+            <MeaningsField
+              label={`${sourceLang.emoji} ${capitalize(sourceName)}`}
+              values={draft.meanings}
+              onChange={(meanings) => edit({ meanings })}
+              hint={sourceLang.code !== "en" && <span className="field-hint">{t.seed.english(entry.en)}</span>}
+            />
 
             <label className="field">
               <span className="field-label">

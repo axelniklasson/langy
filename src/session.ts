@@ -1,4 +1,5 @@
 import type { IconName } from "./components/Icon";
+import { sharesMeaning } from "./meanings";
 import { mastery, pickSessionWords, shuffle } from "./srs";
 import type { ExerciseMode, Word } from "./types";
 
@@ -129,13 +130,16 @@ export function buildQueue(mode: ExerciseMode, words: Word[], options: QueueOpti
   }));
 }
 
-/** Wrong options for a multiple-choice question, never duplicating the right answer's text. */
+/**
+ * Wrong options for a multiple-choice question. A word that shares a meaning with the
+ * right answer would be right too, so it is never offered, and no text appears twice.
+ */
 export function distractors(word: Word, pool: Word[], field: "source" | "target", count: number): Word[] {
   const seen = new Set([word[field].trim().toLowerCase()]);
   const out: Word[] = [];
   for (const other of shuffle(pool)) {
     const text = other[field].trim().toLowerCase();
-    if (other.id === word.id || seen.has(text)) continue;
+    if (other.id === word.id || seen.has(text) || sharesMeaning(word, other)) continue;
     seen.add(text);
     out.push(other);
     if (out.length === count) break;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { playEffect } from "../audio";
 import { Icon } from "../components/Icon";
+import { meaningText } from "../meanings";
 import { distractors } from "../session";
 import { useStore } from "../store";
 import type { Word } from "../types";
@@ -19,7 +20,7 @@ function nextCard(pool: Word[], previous?: Word): Card {
   const choices = pool.length > 1 ? pool.filter((w) => w.id !== previous?.id) : pool;
   const word = choices[Math.floor(Math.random() * choices.length)];
   const decoy = Math.random() < 0.5 ? distractors(word, pool, "source", 1)[0] : undefined;
-  return { word, shownSource: decoy?.source ?? word.source, isTrue: !decoy };
+  return { word, shownSource: meaningText(decoy ?? word), isTrue: !decoy };
 }
 
 interface SpeedGameProps {

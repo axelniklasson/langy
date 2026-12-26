@@ -128,6 +128,9 @@ const en = {
     editTitle: "Edit word",
     addTitle: "Add word",
     meaningIn: (source: string) => `Meaning in ${source}`,
+    addMeaning: "Add another meaning",
+    anotherMeaning: "Another meaning",
+    removeMeaning: "Remove this meaning",
     wordIn: (target: string) => `Word in ${target}`,
     pronunciation: "Pronunciation",
     pronunciationPlaceholder: "How it sounds, written out",
@@ -156,7 +159,7 @@ const en = {
   bulk: {
     title: "Add many words",
     intro: (source: string, target: string) =>
-      `One word per line: ${source}, then ${target}, then an optional pronunciation, separated by semicolons. Pasting columns from a spreadsheet works too. Recordings can be added afterwards.`,
+      `One word per line: ${source}, then ${target}, then an optional pronunciation, separated by semicolons. Put a slash between several meanings. Pasting columns from a spreadsheet works too. Recordings can be added afterwards.`,
     placeholder: (source: string, target: string) => `${source} ; ${target} ; pronunciation`,
     recognised: (n: number) => `${n} ${plural(n, "word", "words")} recognised`,
     add: (n: number) => (n ? `Add ${n} ${plural(n, "word", "words")}` : "Add words"),
@@ -436,6 +439,9 @@ const sv: Dict = {
     editTitle: "Redigera ord",
     addTitle: "Lägg till ord",
     meaningIn: (source) => `Betydelse på ${source}`,
+    addMeaning: "Lägg till en betydelse",
+    anotherMeaning: "En betydelse till",
+    removeMeaning: "Ta bort betydelsen",
     wordIn: (target) => `Ord på ${target}`,
     pronunciation: "Uttal",
     pronunciationPlaceholder: "Hur det låter, utskrivet",
@@ -465,7 +471,7 @@ const sv: Dict = {
   bulk: {
     title: "Lägg till flera ord",
     intro: (source, target) =>
-      `Ett ord per rad: ${source}, sedan ${target}, sedan ett valfritt uttal, separerade med semikolon. Det går också att klistra in kolumner från ett kalkylblad. Inspelningar kan läggas till efteråt.`,
+      `Ett ord per rad: ${source}, sedan ${target}, sedan ett valfritt uttal, separerade med semikolon. Sätt ett snedstreck mellan flera betydelser. Det går också att klistra in kolumner från ett kalkylblad. Inspelningar kan läggas till efteråt.`,
     placeholder: (source, target) => `${source} ; ${target} ; uttal`,
     recognised: (n) => `${n} ord hittade`,
     add: (n) => (n ? `Lägg till ${n} ord` : "Lägg till ord"),

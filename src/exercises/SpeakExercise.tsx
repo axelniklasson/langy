@@ -8,6 +8,7 @@ import { getAudio } from "../db";
 import { compare, type Comparison } from "../pronunciation";
 import { useStore } from "../store";
 import type { ExerciseProps } from "./shared";
+import { meaningText } from "../meanings";
 
 /** Measures the learner's take against the word's stored recording. Null when it cannot be judged. */
 async function compareWithSample(audioId: string, attempt: Blob): Promise<Comparison | null> {
@@ -66,7 +67,7 @@ export function SpeakExercise({ item, onAnswer }: ExerciseProps) {
     <div className="exercise">
       <p className="instruction">{t.exercise.speakIn(targetName)}</p>
       <div className="prompt">
-        <span className="prompt-text">{word.source}</span>
+        <span className="prompt-text">{meaningText(word)}</span>
       </div>
 
       {!revealed && (

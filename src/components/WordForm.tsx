@@ -4,8 +4,10 @@ import { cleanRecording } from "../cleanAudio";
 import { capitalize } from "../i18n";
 import { useStore, type AudioChange } from "../store";
 import type { Word } from "../types";
+import { cleanMeanings, meaningsOf } from "../meanings";
 import { capitalized, formatElapsed } from "./capitalized";
 import { Icon } from "./Icon";
+import { MeaningsField } from "./MeaningsField";
 import { Modal } from "./Modal";
 
 interface WordFormProps {
@@ -16,7 +18,7 @@ interface WordFormProps {
 
 export function WordForm({ word, onClose }: WordFormProps) {
   const { actions, sourceLang, targetLang, sourceName, targetName, t } = useStore();
-  const [source, setSource] = useState(word?.source ?? "");
+  const [meanings, setMeanings] = useState(() => (word ? meaningsOf(word) : [""]));
   const [target, setTarget] = useState(word?.target ?? "");
   const [romanization, setRomanization] = useState(word?.romanization ?? "");
   const [notes, setNotes] = useState(word?.notes ?? "");
@@ -35,7 +37,7 @@ export function WordForm({ word, onClose }: WordFormProps) {
 
   const recording = recorder.status === "recording";
   const hasAudio = audio.kind === "set" || (audio.kind === "keep" && !!word?.audioId);
-  const canSave = source.trim() !== "" && target.trim() !== "" && !saving && !recording;
+  const canSave = cleanMeanings(meanings).length > 0 && target.trim() !== "" && !saving && !recording;
 
   const toggleRecording = async () => {
     if (recording) {
@@ -57,7 +59,7 @@ export function WordForm({ word, onClose }: WordFormProps) {
     await actions.saveWord(
       word?.id,
       {
-        source: source.trim(),
+        meanings: cleanMeanings(meanings),
         target: target.trim(),
         romanization: romanization.trim(),
         notes: notes.trim(),
@@ -73,7 +75,7 @@ export function WordForm({ word, onClose }: WordFormProps) {
       onClose();
       return;
     }
-    setSource("");
+    setMeanings([""]);
     setTarget("");
     setRomanization("");
     setNotes("");
@@ -91,20 +93,13 @@ export function WordForm({ word, onClose }: WordFormProps) {
   return (
     <Modal title={word ? t.wordForm.editTitle : t.wordForm.addTitle} onClose={onClose}>
       <form className="word-form" onSubmit={onSubmit}>
-        <label className="field">
-          <span className="field-label">
-            {sourceLang.emoji} {capitalize(sourceName)}
-          </span>
-          <input
-            ref={firstField}
-            value={source}
-            onChange={capitalized(setSource)}
-            placeholder={t.wordForm.meaningIn(sourceName)}
-            autoComplete="off"
-            autoCapitalize="sentences"
-            spellCheck={false}
-          />
-        </label>
+        <MeaningsField
+          label={`${sourceLang.emoji} ${capitalize(sourceName)}`}
+          values={meanings}
+          onChange={setMeanings}
+          placeholder={t.wordForm.meaningIn(sourceName)}
+          inputRef={firstField}
+        />
 
         <label className="field">
           <span className="field-label">

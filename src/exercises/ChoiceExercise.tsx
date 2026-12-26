@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AudioButton } from "../components/AudioButton";
+import { meaningText } from "../meanings";
 import { distractors } from "../session";
 import { shuffle } from "../srs";
 import { useStore } from "../store";
@@ -38,7 +39,7 @@ export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) 
         <>
           <p className="instruction">{t.exercise.sayIn(targetName)}</p>
           <div className="prompt">
-            <span className="prompt-text">{word.source}</span>
+            <span className="prompt-text">{meaningText(word)}</span>
           </div>
         </>
       )}
@@ -77,7 +78,11 @@ export function ChoiceExercise({ item, pool, locked, onAnswer }: ExerciseProps) 
             >
               <span className="option-key">{i + 1}</span>
               <span className="option-text">
-                <span className={optionField === "target" ? "target-text" : undefined}>{option[optionField]}</span>
+                {optionField === "target" ? (
+                  <span className="target-text">{option.target}</span>
+                ) : (
+                  <span>{meaningText(option)}</span>
+                )}
                 {optionField === "target" && option.romanization && (
                   <span className="romanization">{option.romanization}</span>
                 )}

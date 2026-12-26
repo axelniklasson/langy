@@ -9,7 +9,7 @@ Hainanese.
 
 ## Features
 
-- **Glossary**: each word has its meaning, an optional pronunciation and an audio sample you
+- **Glossary**: each word has one or more meanings, an optional pronunciation and an audio sample you
   record or upload. Search, tags, bulk add.
 - **Exercises**: daily lesson, typing, listening, multiple choice, matching pairs, flashcards,
   speaking (record yourself and compare) and a 60-second speed round.

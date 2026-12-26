@@ -6,6 +6,7 @@ import { shuffle } from "../srs";
 import { useStore } from "../store";
 import type { Word } from "../types";
 import { SessionBar, type SessionSummary } from "./shared";
+import { meaningText } from "../meanings";
 
 const PAIRS_PER_ROUND = 5;
 
@@ -112,7 +113,7 @@ export function MatchGame({ words, onFinish, onQuit }: MatchGameProps) {
             <div className="match-column" aria-label={capitalize(sourceName)}>
               {columns.source.map((word) => (
                 <button key={word.id} className={tileClass("source", word.id)} onClick={() => pick("source", word)}>
-                  {word.source}
+                  {meaningText(word)}
                 </button>
               ))}
             </div>

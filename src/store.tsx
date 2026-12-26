@@ -12,7 +12,8 @@ import type { AppState, Course, Language, Settings, Word } from "./types";
 export const GOAL_OPTIONS = [10, 20, 40, 60];
 
 export interface WordInput {
-  source: string;
+  /** What the word means in the source language, main meaning first. Never empty. */
+  meanings: string[];
   target: string;
   romanization: string;
   notes: string;
@@ -32,6 +33,11 @@ interface ExportFile {
 
 function newId(): string {
   return crypto.randomUUID();
+}
+
+/** The editable fields of a word, as they are stored. */
+function wordFields({ meanings, ...rest }: WordInput) {
+  return { ...rest, source: meanings[0], otherMeanings: meanings.slice(1) };
 }
 
 function defaultState(): AppState {
@@ -127,14 +133,14 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
         if (existing) {
           return {
             ...state,
-            words: state.words.map((w) => (w.id === existing.id ? { ...w, ...input, audioId } : w)),
+            words: state.words.map((w) => (w.id === existing.id ? { ...w, ...wordFields(input), audioId } : w)),
           };
         }
         const now = Date.now();
         const word: Word = {
           id: newId(),
           courseId: state.activeCourseId,
-          ...input,
+          ...wordFields(input),
           audioId,
           createdAt: now,
           box: 0,
@@ -152,7 +158,7 @@ function createActions(setState: (update: (state: AppState) => AppState) => void
         const added = inputs.map<Word>((input, i) => ({
           id: newId(),
           courseId: state.activeCourseId,
-          ...input,
+          ...wordFields(input),
           createdAt: now + i,
           box: 0,
           due: now,

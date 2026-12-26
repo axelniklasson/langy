@@ -26,8 +26,10 @@ export interface Course {
 export interface Word {
   id: string;
   courseId: string;
-  /** The meaning, written in the course's source language. */
+  /** The main meaning, written in the course's source language. */
   source: string;
+  /** Further meanings, when the word covers more than one in the source language. */
+  otherMeanings?: string[];
   /** The word, written in the language being learned. */
   target: string;
   /** Optional pronunciation aid (pinyin, jyutping, IPA, ...). Accepted as a typed answer. */

@@ -20,6 +20,7 @@ import {
 } from "../session";
 import { useStore } from "../store";
 import type { ExerciseMode, Verdict, Word } from "../types";
+import { meaningText } from "../meanings";
 
 const EXERCISES: Record<ItemKind, (props: ExerciseProps) => ReactNode> = {
   "type-target": TypeExercise,
@@ -140,7 +141,7 @@ function Quiz({ queue: initialQueue, pool, onFinish, onQuit }: QuizProps) {
                 <span>
                   <span className="target-text">{item.word.target}</span>
                   {item.word.romanization && <span className="romanization"> {item.word.romanization}</span>}
-                  <span className="feedback-meaning"> = {item.word.source}</span>
+                  <span className="feedback-meaning"> = {meaningText(item.word)}</span>
                 </span>
               </div>
             </div>

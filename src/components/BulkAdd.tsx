@@ -1,21 +1,25 @@
 import { useMemo, useState } from "react";
 import { capitalize } from "../i18n";
+import { cleanMeanings } from "../meanings";
 import { useStore, type WordInput } from "../store";
 import { Modal } from "./Modal";
 
-/** One word per line: meaning, word and optional pronunciation separated by ";" or a tab. */
+/**
+ * One word per line: meaning, word and optional pronunciation separated by ";" or a tab.
+ * Several meanings are separated by "/".
+ */
 export function parseBulk(text: string): WordInput[] {
   return text
     .split("\n")
     .map((line) => line.split(/\t|;/).map((part) => part.trim()))
-    .filter((parts) => parts.length >= 2 && parts[0] && parts[1])
-    .map(([source, target, romanization = ""]) => ({
-      source: capitalize(source),
+    .map(([source = "", target = "", romanization = ""]) => ({
+      meanings: cleanMeanings(source.split("/")).map(capitalize),
       target: capitalize(target),
       romanization,
       notes: "",
       tags: [],
-    }));
+    }))
+    .filter((input) => input.meanings.length > 0 && input.target);
 }
 
 export function BulkAdd({ onClose }: { onClose: () => void }) {

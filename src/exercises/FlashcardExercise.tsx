@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioButton } from "../components/AudioButton";
 import { useStore } from "../store";
 import type { ExerciseProps } from "./shared";
+import { meaningText } from "../meanings";
 
 export function FlashcardExercise({ item, onAnswer }: ExerciseProps) {
   const { sourceName, t } = useStore();
@@ -40,7 +41,7 @@ export function FlashcardExercise({ item, onAnswer }: ExerciseProps) {
         {flipped ? (
           <div className="flashcard-back">
             {word.romanization && <span className="romanization">{word.romanization}</span>}
-            <span className="flashcard-meaning">{word.source}</span>
+            <span className="flashcard-meaning">{meaningText(word)}</span>
             {word.notes && <span className="notes">{word.notes}</span>}
           </div>
         ) : (

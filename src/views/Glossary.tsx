@@ -9,6 +9,7 @@ import { capitalize, type Dict } from "../i18n";
 import { MASTERY_LEVELS, mastery, type Mastery } from "../srs";
 import { useStore } from "../store";
 import type { Word } from "../types";
+import { meaningText, meaningsOf } from "../meanings";
 
 type Dialog = { kind: "add" } | { kind: "edit"; word: Word } | { kind: "bulk" } | null;
 type SortKey = "newest" | "source" | "target" | "weakest";
@@ -37,13 +38,13 @@ export function Glossary({ onSeed }: { onSeed: () => void }) {
       .filter((w) => level === "all" || mastery(w) === level)
       .filter((w) => tag === "all" || w.tags.includes(tag))
       .filter(
-        (w) => !needle || [w.source, w.target, w.romanization, w.notes].some((field) => loosen(field).includes(needle)),
+        (w) => !needle || [...meaningsOf(w), w.target, w.romanization, w.notes].some((field) => loosen(field).includes(needle)),
       )
       .sort(SORTS[sort].compare);
   }, [words, query, level, tag, sort]);
 
   const remove = (word: Word) => {
-    if (window.confirm(t.glossary.confirmRemove(word.target, word.source))) void actions.deleteWord(word.id);
+    if (window.confirm(t.glossary.confirmRemove(word.target, meaningText(word)))) void actions.deleteWord(word.id);
   };
 
   return (
@@ -142,7 +143,7 @@ export function Glossary({ onSeed }: { onSeed: () => void }) {
               return (
                 <div className="glossary-row" role="row" key={word.id}>
                   <span role="cell" className="cell-source">
-                    <span>{word.source}</span>
+                    <span>{meaningText(word)}</span>
                     {word.notes && <span className="notes">{word.notes}</span>}
                     {word.tags.length > 0 && (
                       <span className="tags">

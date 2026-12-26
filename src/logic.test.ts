@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { alternatives, checkAnswer, levenshtein } from "./answers";
+import { parseBulk } from "./components/BulkAdd";
+import { cleanMeanings, meaningText, meaningsOf, sharesMeaning } from "./meanings";
 import { buildQueue, distractors } from "./session";
 import { MAX_BOX, pickSessionWords, review } from "./srs";
 import { addDays, applyFreezes, awardXp, currentStreak } from "./streak";
@@ -134,6 +136,43 @@ describe("distractors", () => {
     const target = word("a", { source: "hej" });
     const pool = [target, word("b", { source: "Hej" }), word("c", { source: "tack" })];
     expect(distractors(target, pool, "source", 3).map((w) => w.id)).toEqual(["c"]);
+  });
+});
+
+describe("several meanings", () => {
+  const house = word("a", { source: "Hus", otherMeanings: ["Hem"], target: "su" });
+
+  it("lists the main meaning first", () => {
+    expect(meaningsOf(house)).toEqual(["Hus", "Hem"]);
+    expect(meaningText(house)).toBe("Hus, Hem");
+    expect(meaningsOf(word("b", { source: "Tack" }))).toEqual(["Tack"]);
+  });
+
+  it("accepts any of the meanings as a typed answer", () => {
+    expect(checkAnswer("hem", meaningsOf(house)).verdict).toBe("correct");
+    expect(checkAnswer("hus", meaningsOf(house)).verdict).toBe("correct");
+    expect(checkAnswer("bil", meaningsOf(house)).verdict).toBe("wrong");
+  });
+
+  it("drops empty and repeated meanings", () => {
+    expect(cleanMeanings([" Hus ", "", "hus", "Hem"])).toEqual(["Hus", "Hem"]);
+    expect(cleanMeanings(["", "  "])).toEqual([]);
+  });
+
+  it("never offers a word with a shared meaning as a wrong answer", () => {
+    const home = word("b", { source: "Hem", target: "su-lai" });
+    const car = word("c", { source: "Bil", target: "sia" });
+    expect(sharesMeaning(house, home)).toBe(true);
+    expect(sharesMeaning(house, car)).toBe(false);
+    expect(distractors(house, [house, home, car], "target", 3).map((w) => w.id)).toEqual(["c"]);
+    expect(distractors(home, [house, home, car], "source", 3).map((w) => w.id)).toEqual(["c"]);
+  });
+
+  it("reads several meanings from a bulk line", () => {
+    expect(parseBulk("hus / hem; su; su1\n; x\nbil; sia")).toEqual([
+      { meanings: ["Hus", "Hem"], target: "Su", romanization: "su1", notes: "", tags: [] },
+      { meanings: ["Bil"], target: "Sia", romanization: "", notes: "", tags: [] },
+    ]);
   });
 });
 

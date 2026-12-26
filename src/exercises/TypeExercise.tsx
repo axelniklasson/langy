@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { checkAnswer } from "../answers";
 import { AudioButton } from "../components/AudioButton";
+import { meaningText, meaningsOf } from "../meanings";
 import { useStore } from "../store";
 import type { ExerciseProps } from "./shared";
 
@@ -11,7 +12,7 @@ export function TypeExercise({ item, locked, onAnswer }: ExerciseProps) {
   const { word, kind } = item;
 
   const answerInTarget = kind === "type-target" || kind === "dictation";
-  const accepted = answerInTarget ? [word.target, word.romanization] : [word.source];
+  const accepted = answerInTarget ? [word.target, word.romanization] : meaningsOf(word);
   const answerLanguage = answerInTarget ? targetName : sourceName;
 
   const submit = (e: FormEvent) => {
@@ -27,7 +28,7 @@ export function TypeExercise({ item, locked, onAnswer }: ExerciseProps) {
         <>
           <p className="instruction">{t.exercise.writeIn(targetName)}</p>
           <div className="prompt">
-            <span className="prompt-text">{word.source}</span>
+            <span className="prompt-text">{meaningText(word)}</span>
           </div>
         </>
       )}

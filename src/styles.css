@@ -885,6 +885,42 @@ textarea::placeholder {
   color: var(--bad);
 }
 
+.meaning-extras {
+  display: grid;
+  gap: 6px;
+}
+
+.meaning-extras:empty {
+  display: none;
+}
+
+.meaning-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.meaning-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition:
+    transform 160ms var(--ease-out),
+    color 150ms ease;
+}
+
+.meaning-add:active {
+  transform: scale(0.97);
+}
+
 .word-form {
   display: grid;
   gap: 16px;
@@ -1691,7 +1727,7 @@ label.setting > div:first-child {
   max-width: 100%;
 }
 
-.seeder-meaning {
+.seeder-body label .meaning-input {
   font-size: 1.125rem;
   font-weight: 600;
 }
