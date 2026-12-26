@@ -40,6 +40,8 @@ export interface Word {
   audioId?: string;
   /** Id of the starter-list entry this word was added from, if any. */
   seedId?: string;
+  /** Further starter-list entries whose meaning was added to this word. */
+  alsoSeeded?: string[];
   createdAt: number;
 
   /** Leitner box, 0 (new) to MAX_BOX (mastered). */

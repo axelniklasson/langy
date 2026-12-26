@@ -157,6 +157,7 @@ describe("several meanings", () => {
   it("drops empty and repeated meanings", () => {
     expect(cleanMeanings([" Hus ", "", "hus", "Hem"])).toEqual(["Hus", "Hem"]);
     expect(cleanMeanings(["", "  "])).toEqual([]);
+    expect(cleanMeanings(["hus; hem", "bostad；hus"])).toEqual(["hus", "hem", "bostad"]);
   });
 
   it("never offers a word with a shared meaning as a wrong answer", () => {

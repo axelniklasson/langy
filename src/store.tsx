@@ -19,6 +19,7 @@ export interface WordInput {
   notes: string;
   tags: string[];
   seedId?: string;
+  alsoSeeded?: string[];
 }
 
 export type AudioChange = { kind: "keep" } | { kind: "remove" } | { kind: "set"; blob: Blob };

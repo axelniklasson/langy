@@ -13,11 +13,16 @@ export function meaningText(word: Meant): string {
   return meaningsOf(word).join(", ");
 }
 
+/** A semicolon between meanings is shorthand for typing them one by one. */
+export function splitMeanings(text: string): string[] {
+  return text.split(/[;；]/);
+}
+
 /** Trims a list of typed meanings and drops the empty and repeated ones. */
 export function cleanMeanings(typed: string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const meaning of typed.map((text) => text.trim())) {
+  for (const meaning of typed.flatMap(splitMeanings).map((text) => text.trim())) {
     const key = normalize(meaning);
     if (!key || seen.has(key)) continue;
     seen.add(key);

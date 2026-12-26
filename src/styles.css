@@ -921,6 +921,12 @@ textarea::placeholder {
   transform: scale(0.97);
 }
 
+.meaning-add-hint {
+  margin-left: 4px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
 .word-form {
   display: grid;
   gap: 16px;
@@ -1730,6 +1736,25 @@ label.setting > div:first-child {
 .seeder-body label .meaning-input {
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+.seeder-existing {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: -6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--primary-soft);
+  font-size: 0.875rem;
+}
+
+.seeder-existing .button {
+  height: auto;
+  min-height: 32px;
+  padding-block: 5px;
+  text-align: left;
+  white-space: normal;
 }
 
 .seeder-hints {

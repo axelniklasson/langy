@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
+import { capitalize } from "../i18n";
+import { splitMeanings } from "../meanings";
 import { useStore } from "../store";
 import { capitalized } from "./capitalized";
 import { Icon } from "./Icon";
@@ -14,22 +16,31 @@ interface MeaningsFieldProps {
   inputRef?: Ref<HTMLInputElement>;
 }
 
-/** The meaning of a word, with room for more when one word covers several. */
+/**
+ * The meaning of a word, with room for more when one word covers several.
+ * Typing a semicolon starts the next meaning.
+ */
 export function MeaningsField({ label, values, onChange, placeholder, hint, inputRef }: MeaningsFieldProps) {
   const { t } = useStore();
-  const extras = useRef<HTMLDivElement>(null);
-  const focusNew = useRef(false);
+  const field = useRef<HTMLDivElement>(null);
+  /** Position of the input to move to once it has been added. */
+  const focusAt = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!focusNew.current) return;
-    focusNew.current = false;
-    extras.current?.querySelector<HTMLInputElement>(".meaning-row:last-child input")?.focus();
+    if (focusAt.current === null) return;
+    field.current?.querySelectorAll<HTMLInputElement>(".meaning-input")[focusAt.current]?.focus();
+    focusAt.current = null;
   }, [values.length]);
 
-  const setAt = (index: number) => capitalized((text) => onChange(values.map((v, i) => (i === index ? text : v))));
+  const setAt = (index: number) =>
+    capitalized((text) => {
+      const parts = splitMeanings(text).map((part) => capitalize(part.trim()));
+      if (parts.length > 1) focusAt.current = index + parts.length - 1;
+      onChange([...values.slice(0, index), ...(parts.length > 1 ? parts : [text]), ...values.slice(index + 1)]);
+    });
 
   return (
-    <div className="field">
+    <div className="field" ref={field}>
       <label className="field">
         <span className="field-label">{label}</span>
         <input
@@ -44,7 +55,7 @@ export function MeaningsField({ label, values, onChange, placeholder, hint, inpu
         />
       </label>
       {hint}
-      <div className="meaning-extras" ref={extras}>
+      <div className="meaning-extras">
         {values.slice(1).map((value, i) => (
           <div className="meaning-row" key={i}>
             <input
@@ -72,11 +83,12 @@ export function MeaningsField({ label, values, onChange, placeholder, hint, inpu
         type="button"
         className="meaning-add"
         onClick={() => {
-          focusNew.current = true;
+          focusAt.current = values.length;
           onChange([...values, ""]);
         }}
       >
         <Icon name="plus" size={16} /> {t.wordForm.addMeaning}
+        <span className="meaning-add-hint">{t.wordForm.addMeaningShorthand}</span>
       </button>
     </div>
   );

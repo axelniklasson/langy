@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { MeaningsField } from "../components/MeaningsField";
 import { SessionBar } from "../exercises/shared";
 import { capitalize } from "../i18n";
-import { cleanMeanings, meaningKeys } from "../meanings";
+import { cleanMeanings, meaningKeys, meaningText, meaningsOf } from "../meanings";
 import { HINT_SOURCE_URL, STARTER_HINTS } from "../starterHints";
 import { STARTER_CATEGORIES, STARTER_WORDS, starterText, type StarterWord } from "../starterWords";
 import { useStore } from "../store";
@@ -29,6 +29,7 @@ function coveredEntries(words: Word[], sourceCode: string): Set<string> {
   const meanings = new Set<string>();
   for (const word of words) {
     if (word.seedId) covered.add(word.seedId);
+    for (const id of word.alsoSeeded ?? []) covered.add(id);
     for (const meaning of meaningKeys(word)) meanings.add(meaning);
   }
   for (const entry of STARTER_WORDS) {
@@ -55,7 +56,8 @@ export function Seeder({ onExit }: { onExit: () => void }) {
   const recorder = useRecorder();
   const [category, setCategory] = useState("all");
   const [saving, setSaving] = useState(false);
-  const [lastAdded, setLastAdded] = useState<string | null>(null);
+  /** What the last save did, shown until the next one. */
+  const [saved, setSaved] = useState<string | null>(null);
   const targetInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => stopPlayback, []);
@@ -84,6 +86,15 @@ export function Seeder({ onExit }: { onExit: () => void }) {
   // The hint data is Hainanese; other courses get none.
   const hints = entry && targetLang.code === "hnm" ? STARTER_HINTS[entry.id] : undefined;
 
+  // Typing a word the glossary already has usually means one word with two meanings.
+  const typedTarget = normalize(draft?.target ?? "");
+  const existing = useMemo(
+    () => (typedTarget ? words.find((word) => normalize(word.target) === typedTarget) : undefined),
+    [words, typedTarget],
+  );
+  const newMeanings = existing && draft ? cleanMeanings([...meaningsOf(existing), ...draft.meanings]) : [];
+  const addedMeanings = existing ? newMeanings.slice(meaningsOf(existing).length) : [];
+
   const recording = recorder.status === "recording";
   const canSave = !!draft && cleanMeanings(draft.meanings).length > 0 && draft.target.trim() !== "" && !saving && !recording;
   const edit = (patch: Partial<Draft>) => setDraft((current) => current && { ...current, ...patch });
@@ -97,10 +108,36 @@ export function Seeder({ onExit }: { onExit: () => void }) {
     }
   };
 
+  const categoryTag = (starter: StarterWord): string[] => {
+    const names = STARTER_CATEGORIES.find((c) => c.key === starter.category);
+    return names ? [sourceLang.code === "sv" ? names.sv : names.en] : [];
+  };
+
+  /** Adds the meaning to the word that is already there, in place of a second word. */
+  const merge = async () => {
+    if (!entry || !draft || !existing || saving || recording) return;
+    setSaving(true);
+    await actions.saveWord(
+      existing.id,
+      {
+        meanings: newMeanings,
+        target: existing.target,
+        romanization: existing.romanization || draft.romanization.trim(),
+        notes: existing.notes,
+        tags: [...new Set([...existing.tags, ...categoryTag(entry)])],
+        alsoSeeded: [...(existing.alsoSeeded ?? []), entry.id],
+      },
+      // A recording made just now is only used when the word had none.
+      draft.audio && !existing.audioId ? { kind: "set", blob: draft.audio } : { kind: "keep" },
+    );
+    setSaving(false);
+    setSaved(t.seed.mergedInto(existing.target));
+    targetInput.current?.focus();
+  };
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!entry || !draft || !canSave) return;
-    const categoryNames = STARTER_CATEGORIES.find((c) => c.key === entry.category);
     setSaving(true);
     await actions.saveWord(
       undefined,
@@ -109,13 +146,13 @@ export function Seeder({ onExit }: { onExit: () => void }) {
         target: draft.target.trim(),
         romanization: draft.romanization.trim(),
         notes: "",
-        tags: categoryNames ? [sourceLang.code === "sv" ? categoryNames.sv : categoryNames.en] : [],
+        tags: categoryTag(entry),
         seedId: entry.id,
       },
       draft.audio ? { kind: "set", blob: draft.audio } : { kind: "keep" },
     );
     setSaving(false);
-    setLastAdded(draft.target.trim());
+    setSaved(t.seed.added(draft.target.trim()));
     targetInput.current?.focus();
   };
 
@@ -180,6 +217,21 @@ export function Seeder({ onExit }: { onExit: () => void }) {
                 spellCheck={false}
               />
             </label>
+
+            {existing && (
+              <div className="seeder-existing" role="status">
+                <span>{t.seed.existing(existing.target, meaningText(existing))}</span>
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => void merge()}
+                  disabled={saving || recording}
+                >
+                  <Icon name="plus" size={16} />
+                  {addedMeanings.length ? t.seed.addToExisting(addedMeanings.join(", ")) : t.seed.sameWord}
+                </button>
+              </div>
+            )}
 
             {hints && (
               <div className="seeder-hints">
@@ -263,10 +315,10 @@ export function Seeder({ onExit }: { onExit: () => void }) {
                 {t.seed.saveNext}
               </button>
             </div>
-            <p className={`seeder-status${lastAdded ? " is-added" : ""}`} role="status">
-              {lastAdded ? (
+            <p className={`seeder-status${saved ? " is-added" : ""}`} role="status">
+              {saved ? (
                 <>
-                  <Icon name="check" size={16} /> {t.seed.added(lastAdded)}
+                  <Icon name="check" size={16} /> {saved}
                 </>
               ) : (
                 t.seed.needWord(targetName)
